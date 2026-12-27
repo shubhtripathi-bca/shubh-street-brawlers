@@ -307,38 +307,92 @@
     } catch (_) {}
   }
 
+  // === 1. VOICE ANNOUNCER & DIALOGUES ===
+  function speak(text, pitch = 1.0, rate = 1.12) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'hi-IN';
+      u.pitch = pitch;
+      u.rate = rate;
+      u.volume = 0.9;
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  // === 2. BACKGROUND ACTION MUSIC (NO MP3 NEEDED) ===
+  let bgmInterval = null, bgmStep = 0;
+  const bassNotes = [110, 110, 130.8, 110, 146.8, 130.8, 98, 110];
+  function startBGM() {
+    if (bgmInterval) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      bgmInterval = setInterval(() => {
+        if (state !== 'playing') return;
+        const t = audioCtx.currentTime;
+        const freq = bassNotes[bgmStep % bassNotes.length];
+
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.08, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.17);
+
+        if (bgmStep % 2 === 0) {
+          const k = audioCtx.createOscillator(), kg = audioCtx.createGain();
+          k.type = 'sine';
+          k.frequency.setValueAtTime(140, t);
+          k.frequency.exponentialRampToValueAtTime(42, t + 0.08);
+          kg.gain.setValueAtTime(0.11, t);
+          kg.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+          k.connect(kg); kg.connect(audioCtx.destination);
+          k.start(t); k.stop(t + 0.1);
+        }
+        bgmStep++;
+      }, 210);
+    } catch (_) {}
+  }
+  function stopBGM() {
+    if (bgmInterval) { clearInterval(bgmInterval); bgmInterval = null; }
+  }
+
+  // === SHOP PRICES: 10K / 20K / 30K / 40K ===
   const CHARACTERS = [
-    { id: 'hero',     name: 'GULLY HERO',   img: 'hero_gully.png',     price: 0,    hp: 110, atk: 20, spd: 310, sig: 'bat',       sigIcon: 'ability_bat.png',       sigName: 'Bat Smash' },
-    { id: 'fast',     name: 'SPEEDY',       img: 'enemy_fast.png',     price: 400,  hp: 115, atk: 23, spd: 365, sig: 'lightning', sigIcon: 'ability_lightning.png', sigName: 'Lightning Dash' },
-    { id: 'gangster', name: 'RED GANGSTER', img: 'enemy_gangster.png', price: 800,  hp: 140, atk: 27, spd: 325, sig: 'doublefire',sigIcon: 'ability_fire.png',      sigName: 'Double Fire' },
-    { id: 'heavy',    name: 'HEAVY TANK',   img: 'enemy_heavy.png',    price: 1300, hp: 185, atk: 32, spd: 280, sig: 'smash',     sigIcon: 'ability_bat.png',       sigName: 'Ground Smash' },
-    { id: 'boss',     name: 'DON BHAI',     img: 'boss_don.png',       price: 2000, hp: 230, atk: 40, spd: 335, sig: 'mega',      sigIcon: 'ability_fire.png',      sigName: 'Mega Wave' },
+    { id: 'hero',     name: 'GULLY HERO',   img: 'hero_gully.png',     price: 0,     hp: 110, atk: 20, spd: 310, sig: 'bat',       sigIcon: 'ability_bat.png',       sigName: 'Bat Smash' },
+    { id: 'fast',     name: 'SPEEDY',       img: 'enemy_fast.png',     price: 10000, hp: 115, atk: 23, spd: 365, sig: 'lightning', sigIcon: 'ability_lightning.png', sigName: 'Lightning Dash' },
+    { id: 'gangster', name: 'RED GANGSTER', img: 'enemy_gangster.png', price: 20000, hp: 140, atk: 27, spd: 325, sig: 'doublefire',sigIcon: 'ability_fire.png',      sigName: 'Double Fire' },
+    { id: 'heavy',    name: 'HEAVY TANK',   img: 'enemy_heavy.png',    price: 30000, hp: 185, atk: 32, spd: 280, sig: 'smash',     sigIcon: 'ability_bat.png',       sigName: 'Ground Smash' },
+    { id: 'boss',     name: 'DON BHAI',     img: 'boss_don.png',       price: 40000, hp: 230, atk: 40, spd: 335, sig: 'mega',      sigIcon: 'ability_fire.png',      sigName: 'Mega Wave' },
   ];
 
+  // === BALANCED WAVES & REWARDS ===
   const WAVES = [
-    { name: 'GULLY STREET',    diff: 'EASY',       bg: 'bg_gully.jpg',      enemies: ['fast'],                               hpMul: 0.75, dmgMul: 0.75, spdMul: 0.85, time: 65, reward: 20 },
-    { name: 'RAILWAY STATION', diff: 'MEDIUM',     bg: 'bg_station.jpg',    enemies: ['fast', 'gangster'],                   hpMul: 0.95, dmgMul: 0.95, spdMul: 0.95, time: 65, reward: 30 },
-    { name: 'MARKET',          diff: 'HARD',       bg: 'bg_market.jpg',     enemies: ['gangster', 'gangster', 'fast'],       hpMul: 1.10, dmgMul: 1.10, spdMul: 1.05, time: 70, reward: 40 },
-    { name: 'COLLEGE ROAD',    diff: 'VERY HARD',  bg: 'bg_college.jpg',    enemies: ['gangster', 'heavy', 'fast'],          hpMul: 1.25, dmgMul: 1.25, spdMul: 1.12, time: 75, reward: 50 },
-    { name: 'INDUSTRIAL AREA', diff: 'EXTREME',    bg: 'bg_industrial.jpg', enemies: ['heavy', 'heavy', 'gangster', 'fast'], hpMul: 1.45, dmgMul: 1.40, spdMul: 1.20, time: 80, reward: 65 },
-    { name: 'NIGHT CITY',      diff: 'FINAL BOSS', bg: 'bg_nightcity.jpg',  enemies: ['gangster', 'heavy', 'boss'],          hpMul: 1.60, dmgMul: 1.50, spdMul: 1.25, time: 90, reward: 100 },
+    { name: 'GULLY STREET',    diff: 'EASY',       bg: 'bg_gully.jpg',      enemies: ['fast'],                               hpMul: 0.75, dmgMul: 0.75, spdMul: 0.85, time: 65, reward: 150 },
+    { name: 'RAILWAY STATION', diff: 'MEDIUM',     bg: 'bg_station.jpg',    enemies: ['fast', 'gangster'],                   hpMul: 0.95, dmgMul: 0.95, spdMul: 0.95, time: 65, reward: 250 },
+    { name: 'MARKET',          diff: 'HARD',       bg: 'bg_market.jpg',     enemies: ['gangster', 'gangster', 'fast'],       hpMul: 1.10, dmgMul: 1.10, spdMul: 1.05, time: 70, reward: 400 },
+    { name: 'COLLEGE ROAD',    diff: 'VERY HARD',  bg: 'bg_college.jpg',    enemies: ['gangster', 'heavy', 'fast'],          hpMul: 1.25, dmgMul: 1.25, spdMul: 1.12, time: 75, reward: 600 },
+    { name: 'INDUSTRIAL AREA', diff: 'EXTREME',    bg: 'bg_industrial.jpg', enemies: ['heavy', 'heavy', 'gangster', 'fast'], hpMul: 1.45, dmgMul: 1.40, spdMul: 1.20, time: 80, reward: 900 },
+    { name: 'NIGHT CITY',      diff: 'FINAL BOSS', bg: 'bg_nightcity.jpg',  enemies: ['gangster', 'heavy', 'boss'],          hpMul: 1.60, dmgMul: 1.50, spdMul: 1.25, time: 90, reward: 1500 },
   ];
 
   const MISSION_DEFS = [
-    { id: 'win1',   title: 'Win Wave 1',                 target: 1,  reward: 100, key: 'wave1Wins' },
-    { id: 'fire5',  title: 'Use Fire Ability 5 Times',   target: 5,  reward: 120, key: 'fireUses' },
-    { id: 'bat5',   title: 'Use Special Ability 5 Times',target: 5,  reward: 120, key: 'batUses' },
-    { id: 'combo5', title: 'Hit a 5x Combo',             target: 5,  reward: 150, key: 'maxCombo' },
-    { id: 'ko10',   title: 'Defeat 10 Enemies',          target: 10, reward: 200, key: 'totalKOs' },
-    { id: 'buy1',   title: 'Buy Any Character',          target: 1,  reward: 250, key: 'charsBought' },
+    { id: 'win1',   title: 'Win Wave 1',                 target: 1,  reward: 250,  key: 'wave1Wins' },
+    { id: 'fire5',  title: 'Use Fire Ability 5 Times',   target: 5,  reward: 350,  key: 'fireUses' },
+    { id: 'bat5',   title: 'Use Special Ability 5 Times',target: 5,  reward: 350,  key: 'batUses' },
+    { id: 'combo5', title: 'Hit a 5x Combo',             target: 5,  reward: 500,  key: 'maxCombo' },
+    { id: 'ko10',   title: 'Defeat 10 Enemies',          target: 10, reward: 800,  key: 'totalKOs' },
+    { id: 'buy1',   title: 'Buy Any Character',          target: 1,  reward: 1500, key: 'charsBought' },
   ];
 
-  const SAVE_KEY = 'shubh_brawlers_v4';
+  const SAVE_KEY = 'shubh_brawlers_v5';
   const defaultSave = {
     coins: 0, unlocked: ['hero'], selected: 'hero', claimed: [],
     stats: { wave1Wins: 0, fireUses: 0, batUses: 0, maxCombo: 0, totalKOs: 0, charsBought: 0 }
   };
-  let save = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') || defaultSave;
+    let save = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') || defaultSave;
   const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 
   const imgs = {};
@@ -359,10 +413,10 @@
   };
 
   function syncMenuCoins() {
-    document.getElementById('menu-coins').textContent = `🪙 ${save.coins} COINS`;
-    document.getElementById('shop-coins').textContent = `🪙 ${save.coins}`;
-    document.getElementById('mission-coins').textContent = `🪙 ${save.coins}`;
-    document.getElementById('coin-hud').textContent = `🪙 ${save.coins}`;
+    document.getElementById('menu-coins').textContent = `🪙 ${save.coins.toLocaleString()} COINS`;
+    document.getElementById('shop-coins').textContent = `🪙 ${save.coins.toLocaleString()}`;
+    document.getElementById('mission-coins').textContent = `🪙 ${save.coins.toLocaleString()}`;
+    document.getElementById('coin-hud').textContent = `🪙 ${save.coins.toLocaleString()}`;
   }
   syncMenuCoins();
 
@@ -379,15 +433,16 @@
         <div class="cname">${c.name}</div>
         <div class="cstat">HP:${c.hp} • ATK:${c.atk} • SPD:${c.spd}</div>
         <div class="csig">⚡ ${c.sigName}</div>
-                <button style="background:${active ? '#38b000' : (owned ? '#3a86ff' : '#ffbe0b')};color:${owned ? '#fff' : '#111'};">
-          ${active ? 'EQUIPPED' : (owned ? 'SELECT' : `BUY ${c.price} 🪙`)}
+        <button style="background:${active ? '#38b000' : (owned ? '#3a86ff' : '#ffbe0b')};color:${owned ? '#fff' : '#111'};">
+          ${active ? 'EQUIPPED' : (owned ? 'SELECT' : `BUY ${c.price.toLocaleString()} 🪙`)}
         </button>
       `;
       card.querySelector('button').onclick = () => {
         if (owned) save.selected = c.id;
         else if (save.coins >= c.price) {
           save.coins -= c.price; save.unlocked.push(c.id); save.selected = c.id; save.stats.charsBought++;
-        } else { alert(`Aur ${c.price - save.coins} coins chahiye!`); return; }
+          speak(`${c.name} unlocked!`, 1.0, 1.1);
+        } else { alert(`Aur ${(c.price - save.coins).toLocaleString()} coins chahiye!`); return; }
         persist(); syncMenuCoins(); renderShop();
       };
       grid.appendChild(card);
@@ -435,7 +490,7 @@
   // Input
   const keys = {};
   const move = { left: false, right: false };
-    window.addEventListener('keydown', e => {
+  window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     keys[k] = true;
     if (state === 'playing') {
@@ -484,7 +539,7 @@
   document.getElementById('btn-close-missions').onclick = () => document.getElementById('mission-screen').classList.add('hidden');
 
   function showMenu() {
-    state = 'menu';
+    state = 'menu'; stopBGM();
     ['hud','hud-actions','touch-controls','wave-screen','pause-screen','end-screen'].forEach(id => document.getElementById(id).classList.add('hidden'));
     document.getElementById('menu-screen').classList.remove('hidden');
     syncMenuCoins();
@@ -529,6 +584,8 @@
     document.getElementById('player-name-hud').textContent = ch.name;
     document.getElementById('wave-badge').textContent = `WAVE ${idx + 1}/6 • ${w.name} (${w.diff})`;
     updateHUD();
+    startBGM();
+    speak(`Wave ${idx + 1}. Fight!`, 0.9, 1.1);
   }
 
   function jump() { if (player.z === 0) { player.vz = 560; player.state = 'jump'; } }
@@ -537,10 +594,10 @@
     if (player.state === 'hurt') return;
     if (type === 'punch') {
       player.state = 'punch'; player.timer = 0.22;
-      hitEnemies(125, Math.round(player.atk * 0.75), false); // Normal punch (~15 dmg)
+      hitEnemies(125, Math.round(player.atk * 0.75), false);
     } else {
       player.state = 'kick'; player.timer = 0.28;
-      hitEnemies(145, Math.round(player.atk * 1.15), true);  // Heavy kick (~23 dmg + knockback)
+      hitEnemies(145, Math.round(player.atk * 1.15), true);
     }
   }
 
@@ -584,6 +641,13 @@
   }
 
   function damageEnemy(e, dmg, knock, col) {
+    // Enemy 20% chance se normal punch block karega
+    if (!knock && Math.random() < 0.2) {
+      popups.push({ x: e.x, y: e.y - e.h, txt: 'BLOCKED!', col: '#48cae4', life: 0.55 });
+      burst(e.x, e.y - e.h * 0.5, '#48cae4', 8);
+      if (Math.random() < 0.45) speak('Bach gaya!', 0.8, 1.2);
+      return;
+    }
     e.hp -= dmg; e.hitFlash = 0.14; playSfx('hit');
     e.x = Math.max(50, Math.min(W - 50, e.x + player.dir * (knock ? 72 : 16)));
     burst(e.x, e.y - e.h * 0.55, col || '#ffbe0b', knock ? 14 : 7);
@@ -612,8 +676,10 @@
     enemies = enemies.filter(e => {
       if (e.hp <= 0) {
         playSfx('ko');
+        speak('Knockout!', 0.85, 1.1);
+        save.coins += 50; // KO Coin Drop
         burst(e.x, e.y - e.h * 0.5, '#ff4d6d', 22);
-        popups.push({ x: e.x, y: e.y - e.h - 20, txt: 'K.O.!', col: '#ffd166', life: 0.9 });
+        popups.push({ x: e.x, y: e.y - e.h - 20, txt: 'K.O.! +50 🪙', col: '#ffd166', life: 1.0 });
         deadEnemies.push({
           type: e.type, x: e.x, y: e.y, w: e.w, h: e.h, dir: e.dir,
           vx: player.dir * 260, vy: -320, rot: 0, vrot: player.dir * 6, life: 0.9
@@ -635,7 +701,7 @@
   function updateHUD() {
     document.getElementById('hp-fill').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
     document.getElementById('sp-fill').style.width = Math.max(0, (player.sp / player.maxSp) * 100) + '%';
-    document.getElementById('coin-hud').textContent = `🪙 ${save.coins}`;
+    document.getElementById('coin-hud').textContent = `🪙 ${save.coins.toLocaleString()}`;
     document.getElementById('timer-txt').textContent = Math.max(0, Math.ceil(timer));
     document.getElementById('enemy-left').textContent = `LEFT: ${enemies.length}`;
     if (enemies[0]) {
@@ -714,7 +780,7 @@
       }
     });
 
-    // Anti-stacking so enemies spread out naturally
+    // Anti-stacking
     for (let i = 0; i < enemies.length; i++) {
       for (let j = i + 1; j < enemies.length; j++) {
         const diff = enemies[j].x - enemies[i].x;
@@ -739,10 +805,11 @@
       persist();
       if (waveIdx < WAVES.length - 1) {
         state = 'waveclear';
+        speak(`Wave ${waveIdx + 1} clear!`, 0.95, 1.1);
         document.getElementById('wave-clear-title').textContent = `WAVE ${waveIdx + 1} CLEAR!`;
         document.getElementById('wave-clear-sub').textContent = `Reward: +${rw} 🪙 • Next: ${WAVES[waveIdx + 1].name} (${WAVES[waveIdx + 1].diff})`;
         document.getElementById('wave-screen').classList.remove('hidden');
-      } else endGame(true, '🏆 CHAMPION! +100 COINS');
+      } else endGame(true, '🏆 CHAMPION! +1,500 COINS');
     }
 
     particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
@@ -753,11 +820,12 @@
     updateHUD();
   }
 
-  function endGame(won, title) {
-    state = 'end';
+    function endGame(won, title) {
+    state = 'end'; stopBGM();
+    speak(won ? 'Victory! Tum jeet gaye!' : 'Game over! Phir se try karo!', 0.95, 1.1);
     document.getElementById('end-title').textContent = title;
     document.getElementById('end-title').style.color = won ? '#ffbe0b' : '#ff4d6d';
-    document.getElementById('end-stats').textContent = `Wave: ${waveIdx + 1}/6 • Total Coins: ${save.coins} 🪙`;
+    document.getElementById('end-stats').textContent = `Wave: ${waveIdx + 1}/6 • Total Coins: ${save.coins.toLocaleString()} 🪙`;
     document.getElementById('end-screen').classList.remove('hidden');
   }
 
@@ -827,7 +895,6 @@
       });
     });
 
-    // Draw flying KO enemies
     deadEnemies.forEach(d => {
       const im = imgs[d.type];
       ctx.save();
@@ -874,10 +941,8 @@
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     update(dt); render(); requestAnimationFrame(loop);
   }
-   requestAnimationFrame(loop);
+  requestAnimationFrame(loop);
 })();
 </script>
 </body>
 </html>
-
-                          
