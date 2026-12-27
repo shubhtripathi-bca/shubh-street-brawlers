@@ -2,663 +2,748 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Desi Street Brawlers</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
-      background: #090910; color: #fff;
+      background: #05050a; color: #fff;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      touch-action: manipulation;
     }
-    #game-wrap {
-      position: relative; width: 100vw; height: 100vh;
-      display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle at center, #1a152e 0%, #07070c 100%);
+    #game-wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+    canvas { display: block; width: 100%; height: 100%; object-fit: cover; background: #000; }
+
+    /* Rotate Phone Warning */
+    #rotate-overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(7, 7, 16, 0.96);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px;
     }
-    canvas {
-      display: block; max-width: 100%; max-height: 100%;
-      width: 100%; height: 100%; object-fit: contain;
-      background: #000;
+    .phone-icon { font-size: 52px; margin-bottom: 12px; animation: tilt 1.6s infinite ease-in-out; }
+    @keyframes tilt { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-90deg); } }
+    @media (orientation: portrait) and (max-width: 900px) {
+      #rotate-overlay.show-rotate { display: flex; }
     }
-    /* Screens / Overlays */
+
+    /* Overlays */
     .overlay {
-      position: absolute; inset: 0;
+      position: fixed; inset: 0; z-index: 40;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: rgba(6, 6, 14, 0.86); backdrop-filter: blur(4px);
-      z-index: 20; padding: 16px; text-align: center;
+      background: rgba(6, 6, 16, 0.88); backdrop-filter: blur(5px);
+      padding: 14px; text-align: center; overflow-y: auto;
     }
     .hidden { display: none !important; }
     .logo-img {
-      max-width: min(360px, 75vw); max-height: 140px; object-fit: contain;
-      margin-bottom: 14px; filter: drop-shadow(0 0 18px rgba(255, 196, 0, 0.45));
+      max-width: min(290px, 52vw); max-height: 95px; object-fit: contain;
+      margin-bottom: 8px; filter: drop-shadow(0 0 16px rgba(255, 196, 0, 0.5));
     }
+    .menu-coins {
+      background: rgba(255, 190, 11, 0.16); border: 1.5px solid #ffbe0b;
+      color: #ffd166; font-weight: 900; font-size: 13px;
+      padding: 4px 14px; border-radius: 20px; margin-bottom: 10px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
     .btn {
       background: linear-gradient(180deg, #ffbe0b 0%, #fb5607 100%);
-      color: #111; font-weight: 900; font-size: 16px; letter-spacing: 0.8px;
+      color: #111; font-weight: 900; font-size: 13px; letter-spacing: 0.6px;
       border: 2px solid #fff3b0; border-radius: 10px;
-      padding: 12px 28px; cursor: pointer; margin: 6px;
-      box-shadow: 0 5px 0 #9e2a2b, 0 8px 20px rgba(0,0,0,0.45);
-      transition: transform 0.08s;
-      text-transform: uppercase;
+      padding: 9px 18px; cursor: pointer;
+      box-shadow: 0 4px 0 #9e2a2b; text-transform: uppercase;
     }
-    .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #9e2a2b; }
+    .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #9e2a2b; }
     .btn-sec {
       background: linear-gradient(180deg, #3a86ff 0%, #1d3557 100%);
-      color: #fff; border-color: #a8dadc; box-shadow: 0 5px 0 #0b192c;
+      color: #fff; border-color: #a8dadc; box-shadow: 0 4px 0 #0b192c;
     }
-    .stage-grid {
-      display: grid; grid-template-columns: repeat(3, minmax(110px, 160px));
-      gap: 10px; margin: 14px 0 18px; width: 100%; max-width: 520px;
+    .btn-green {
+      background: linear-gradient(180deg, #38b000 0%, #007200 100%);
+      color: #fff; border-color: #b7e4c7; box-shadow: 0 4px 0 #004b23;
     }
-    .stage-card {
-      background: #161626; border: 2px solid #3f3f6b; border-radius: 10px;
-      overflow: hidden; cursor: pointer; transition: transform 0.12s, border-color 0.12s;
+    .panel {
+      background: rgba(16, 20, 42, 0.97); border: 2px solid #ffbe0b;
+      border-radius: 16px; padding: 16px 20px; max-width: 720px; width: 95%;
+      max-height: 88vh; overflow-y: auto;
+      box-shadow: 0 0 28px rgba(255, 190, 11, 0.25);
     }
-    .stage-card.active { border-color: #ffbe0b; transform: scale(1.04); box-shadow: 0 0 14px rgba(255,190,11,0.5); }
-    .stage-card img { width: 100%; height: 64px; object-fit: cover; display: block; background: #222; }
-    .stage-card span { display: block; padding: 5px; font-size: 11px; font-weight: 800; letter-spacing: 0.4px; }
-    .ctrl-hint {
-      font-size: 12px; color: #b8c0ff; margin-top: 10px; opacity: 0.9;
+    .char-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 10px; margin: 12px 0;
     }
-    /* HUD */
+    .char-card {
+      background: #1a1f3c; border: 2px solid #3f3f6b; border-radius: 12px;
+      padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .char-card.selected { border-color: #38b000; box-shadow: 0 0 12px rgba(56,176,0,0.55); }
+    .char-card img { width: 62px; height: 68px; object-fit: contain; background: #101428; border-radius: 8px; }
+    .char-card .cname { font-size: 11px; font-weight: 900; color: #ffd166; }
+    .char-card .cstat { font-size: 9px; color: #cdd6f4; }
+    .char-card .csig { font-size: 9px; color: #00f5d4; font-weight: 800; }
+    .char-card button { width: 100%; padding: 5px; font-size: 10px; border-radius: 6px; border: none; font-weight: 900; cursor: pointer; }
+
+    .mission-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; text-align: left; }
+    .mission-item {
+      background: #1a1f3c; border: 1.5px solid #3f3f6b; border-radius: 10px;
+      padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .mission-item .m-title { font-size: 12px; font-weight: 800; color: #fff; }
+    .mission-item .m-prog { font-size: 10px; color: #a8dadc; }
+
+    /* Top HUD */
     #hud {
-      position: absolute; top: 0; left: 0; right: 0;
+      position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0;
       display: flex; justify-content: space-between; align-items: flex-start;
-      padding: 10px 14px; pointer-events: none; z-index: 10;
+      padding: 8px 14px; pointer-events: none; z-index: 20; gap: 10px;
     }
-    .hud-left { display: flex; align-items: center; gap: 8px; }
-    .avatar {
-      width: 48px; height: 48px; border-radius: 50%;
-      border: 2px solid #ffbe0b; background: #141428; overflow: hidden;
+    .fighter-hud { display: flex; flex-direction: column; width: 38%; max-width: 300px; gap: 3px; }
+    .fighter-name { font-size: 11px; font-weight: 900; color: #ffd166; text-shadow: 0 2px 4px #000; display: flex; justify-content: space-between; }
+    .bar-bg { height: 12px; background: rgba(0,0,0,0.82); border: 2px solid #fff; border-radius: 6px; overflow: hidden; }
+    .hp-fill { height: 100%; background: linear-gradient(90deg, #38b000, #9ef01a); width: 100%; transition: width 0.1s; }
+    .enemy-fill { height: 100%; background: linear-gradient(90deg, #d90429, #ff758f); width: 100%; transition: width 0.1s; margin-left: auto; }
+    .sp-fill { height: 100%; background: linear-gradient(90deg, #ff6b00, #ffd166); width: 100%; transition: width 0.1s; }
+    .center-hud { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .timer-box {
+      background: #141428; border: 2px solid #ffbe0b; border-radius: 8px;
+      padding: 2px 11px; font-size: 18px; font-weight: 900; color: #fff;
     }
-    .avatar img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-    .bars { display: flex; flex-direction: column; gap: 4px; width: min(200px, 42vw); }
-    .bar-bg {
-      height: 14px; background: rgba(0,0,0,0.75); border: 2px solid #fff;
-      border-radius: 6px; overflow: hidden;
+    .wave-badge { font-size: 10px; font-weight: 900; color: #ffd166; text-shadow: 0 1px 3px #000; }
+    .hud-actions {
+      position: fixed; top: calc(env(safe-area-inset-top, 0px) + 50px); right: 12px;
+      display: flex; gap: 6px; z-index: 25;
     }
-    .bar-fill { height: 100%; background: linear-gradient(90deg, #38b000, #9ef01a); width: 100%; transition: width 0.1s; }
-    .sp-fill { height: 100%; background: linear-gradient(90deg, #0096c7, #48cae4); width: 100%; transition: width 0.1s; }
-    .hud-mid {
-      font-weight: 900; font-size: 15px; color: #ffd166;
-      text-shadow: 0 2px 6px #000; text-align: center;
+    .mini-btn {
+      background: rgba(15, 20, 38, 0.88); color: #fff; border: 1.5px solid #fff;
+      border-radius: 6px; padding: 4px 8px; font-size: 10px; font-weight: 800; cursor: pointer;
     }
-    .hud-right { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
-    .pause-btn {
-      background: rgba(20,20,38,0.85); color: #fff; border: 2px solid #fff;
-      border-radius: 8px; padding: 6px 10px; font-weight: 900; cursor: pointer;
-    }
-    #boss-hud {
-      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
-      width: min(340px, 72vw); z-index: 10; pointer-events: none; text-align: center;
-    }
-    #boss-hud .label { font-size: 12px; font-weight: 900; color: #ff4d6d; text-shadow: 0 2px 4px #000; margin-bottom: 3px; }
-    #boss-bar-fill { height: 100%; background: linear-gradient(90deg, #d90429, #ff758f); width: 100%; transition: width 0.1s; }
+
     /* Mobile Touch Controls */
-    #touch-controls {
-      position: absolute; inset: 0; pointer-events: none; z-index: 15;
+    #touch-controls { position: fixed; inset: 0; pointer-events: none; z-index: 22; }
+    .move-pad {
+      position: fixed; bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      left: max(16px, env(safe-area-inset-left, 16px));
+      display: flex; gap: 12px; pointer-events: auto;
     }
-    .dpad {
-      position: absolute; bottom: 18px; left: 18px;
-      width: 126px; height: 126px; pointer-events: auto;
-      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px;
+    .pad-btn {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.7);
+      color: #fff; font-size: 22px; font-weight: 900; touch-action: none;
     }
-    .dpad button {
-      background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.45);
-      border-radius: 10px; color: #fff; font-size: 16px; font-weight: 900;
-      touch-action: none;
-    }
-    .dpad button:active, .dpad button.pressed { background: rgba(255,190,11,0.55); border-color: #ffbe0b; }
-    .actions {
-      position: absolute; bottom: 18px; right: 18px; pointer-events: auto;
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    .pad-btn:active, .pad-btn.pressed { background: rgba(255,190,11,0.65); border-color: #ffbe0b; }
+
+    .action-pad {
+      position: fixed; bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      right: max(16px, env(safe-area-inset-right, 16px));
+      display: grid; grid-template-columns: repeat(3, 58px); gap: 8px; pointer-events: auto;
     }
     .act-btn {
-      width: 60px; height: 60px; border-radius: 50%;
-      border: 2px solid #fff; color: #fff; font-weight: 900; font-size: 11px;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.45); touch-action: none;
+      width: 58px; height: 58px; border-radius: 50%;
+      border: 2px solid #fff; color: #fff; font-weight: 900; font-size: 9px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.55); touch-action: none; overflow: hidden;
+      padding: 4px;
     }
-    .act-btn:active { transform: scale(0.92); }
-    .btn-punch { background: rgba(230, 57, 70, 0.85); }
-    .btn-kick { background: rgba(58, 134, 255, 0.85); }
-    .btn-jump { background: rgba(56, 176, 0, 0.85); }
-    .btn-sp { background: rgba(131, 56, 236, 0.9); }
-    @media (min-width: 900px) {
-      #touch-controls { opacity: 0.45; }
-    }
+    .act-btn img { width: 32px; height: 32px; object-fit: contain; pointer-events: none; }
+    .act-btn:active { transform: scale(0.9); }
+    .act-btn.cd { opacity: 0.4; }
+    .btn-fire   { background: linear-gradient(135deg, #ff4d00, #ffbe0b); border-color: #fff3b0; }
+    .btn-sig    { background: linear-gradient(135deg, #ff9100, #7209b7); border-color: #ffd166; }
+    .btn-shield { background: rgba(0, 180, 216, 0.92); }
+    .btn-atk    { background: rgba(230, 57, 70, 0.92); }
+    .btn-kick   { background: rgba(58, 134, 255, 0.92); }
+    .btn-jump   { background: rgba(56, 176, 0, 0.92); }
   </style>
 </head>
 <body>
 <div id="game-wrap">
   <canvas id="game" width="960" height="540"></canvas>
 
+  <!-- Rotate Phone Prompt -->
+  <div id="rotate-overlay" class="show-rotate">
+    <div class="phone-icon">📱</div>
+    <h2 style="color:#ffbe0b;margin-bottom:6px;">Phone Rotate Karo!</h2>
+    <p style="font-size:12px;color:#cdd6f4;max-width:250px;">Full-screen fighting experience ke liye phone horizontal (landscape) ghuma lo.</p>
+    <button class="btn" id="btn-force-play" style="margin-top:14px;">Full Screen Play</button>
+  </div>
+
   <!-- HUD -->
   <div id="hud" class="hidden">
-    <div class="hud-left">
-      <div class="avatar"><img id="hud-avatar" src="hero_gully.png" alt="Hero" /></div>
-      <div class="bars">
-        <div class="bar-bg"><div id="hp-fill" class="bar-fill"></div></div>
-        <div class="bar-bg" style="height:9px;"><div id="sp-fill" class="sp-fill"></div></div>
-      </div>
+    <div class="fighter-hud">
+      <div class="fighter-name"><span id="player-name-hud">GULLY HERO</span><span id="coin-hud">🪙 0</span></div>
+      <div class="bar-bg"><div id="hp-fill" class="hp-fill"></div></div>
+      <div class="bar-bg" style="height:7px;"><div id="sp-fill" class="sp-fill"></div></div>
     </div>
-    <div class="hud-mid">
-      <div id="hud-stage">GULLY STREET</div>
-      <div id="hud-score">SCORE: 0 | WAVE: 1/3</div>
+    <div class="center-hud">
+      <div class="timer-box" id="timer-txt">60</div>
+      <div class="wave-badge" id="wave-badge">WAVE 1/6 • GULLY STREET</div>
     </div>
-    <div class="hud-right">
-      <button class="pause-btn" id="btn-pause">II</button>
+    <div class="fighter-hud" style="align-items:flex-end;">
+      <div class="fighter-name" style="width:100%;"><span id="enemy-left">LEFT: 1</span><span id="enemy-name">ENEMY</span></div>
+      <div class="bar-bg" style="width:100%;"><div id="ehp-fill" class="enemy-fill"></div></div>
     </div>
   </div>
 
-  <!-- Boss HUD -->
-  <div id="boss-hud" class="hidden">
-    <div class="label">BOSS: DON BHAI</div>
-    <div class="bar-bg"><div id="boss-bar-fill"></div></div>
+  <div class="hud-actions hidden" id="hud-actions">
+    <button class="mini-btn" id="btn-fs">⛶ FULL</button>
+    <button class="mini-btn" id="btn-pause">II</button>
   </div>
 
-  <!-- Mobile Controls -->
+  <!-- Touch Controls (Phone) -->
   <div id="touch-controls" class="hidden">
-    <div class="dpad">
-      <div></div><button data-dir="up">▲</button><div></div>
-      <button data-dir="left">◀</button><div></div><button data-dir="right">▶</button>
-      <div></div><button data-dir="down">▼</button><div></div>
+    <div class="move-pad">
+      <button class="pad-btn" id="m-left">◀</button>
+      <button class="pad-btn" id="m-right">▶</button>
     </div>
-    <div class="actions">
-      <button class="act-btn btn-punch" id="t-punch">PUNCH</button>
+    <div class="action-pad">
+      <button class="act-btn btn-fire" id="t-fire"><img src="ability_fire.png" alt="FIRE" /></button>
+      <button class="act-btn btn-sig" id="t-sig"><img id="sig-icon" src="ability_bat.png" alt="SPEC" /></button>
+      <button class="act-btn btn-shield" id="t-shield"><img src="ability_shield.png" alt="SHLD" /></button>
+      <button class="act-btn btn-atk" id="t-punch">PUNCH</button>
       <button class="act-btn btn-kick" id="t-kick">KICK</button>
       <button class="act-btn btn-jump" id="t-jump">JUMP</button>
-      <button class="act-btn btn-sp" id="t-sp">SUPER</button>
     </div>
   </div>
 
   <!-- Main Menu -->
   <div id="menu-screen" class="overlay">
-    <img class="logo-img" id="menu-logo" src="logo.png" alt="Desi Street Brawlers" />
-    <div style="font-size:13px;font-weight:800;color:#ffd166;letter-spacing:1px;">SELECT STAGE</div>
-    <div class="stage-grid" id="stage-grid"></div>
-    <button class="btn" id="btn-play">PLAY GAME</button>
-    <div class="ctrl-hint">PC: <b>WASD / Arrows</b> Move • <b>J</b> Punch • <b>K</b> Kick • <b>L</b> Special • <b>Space</b> Jump • <b>P</b> Pause</div>
+    <img class="logo-img" src="logo.png" alt="Desi Street Brawlers" />
+    <div class="menu-coins" id="menu-coins">🪙 0 COINS</div>
+    <div class="btn-row">
+      <button class="btn" id="btn-play">▶ PLAY FULLSCREEN</button>
+      <button class="btn btn-sec" id="btn-open-shop">🛒 CHARACTERS (5)</button>
+      <button class="btn btn-green" id="btn-open-missions">🎯 MISSIONS</button>
+    </div>
+    <p style="font-size:10px;color:#b8c0ff;margin-top:8px;">Phone: Rotate & Tap • PC: <b>A/D</b> Move • <b>J</b> Punch • <b>K</b> Kick • <b>Space</b> Jump • <b>L</b> Fire • <b>U</b> Special • <b>I</b> Shield</p>
   </div>
 
-  <!-- Pause Menu -->
+  <!-- Shop Modal -->
+  <div id="shop-screen" class="overlay hidden">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="color:#ffbe0b;font-size:20px;">🛒 5 CHARACTERS SHOP</h2>
+        <span style="font-weight:900;color:#ffd166;" id="shop-coins">🪙 0</span>
+      </div>
+      <div class="char-grid" id="char-grid"></div>
+      <button class="btn btn-sec" id="btn-close-shop">BACK</button>
+    </div>
+  </div>
+
+  <!-- Missions Modal -->
+  <div id="mission-screen" class="overlay hidden">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="color:#ffbe0b;font-size:20px;">🎯 MISSIONS</h2>
+        <span style="font-weight:900;color:#ffd166;" id="mission-coins">🪙 0</span>
+      </div>
+      <div class="mission-list" id="mission-list"></div>
+      <button class="btn btn-sec" id="btn-close-missions">BACK</button>
+    </div>
+  </div>
+
+  <!-- Wave Clear Overlay -->
+  <div id="wave-screen" class="overlay hidden">
+    <div class="panel" style="max-width:400px;">
+      <h1 id="wave-clear-title" style="color:#ffbe0b;font-size:26px;margin-bottom:6px;">WAVE 1 CLEAR!</h1>
+      <p id="wave-clear-sub" style="font-size:13px;color:#e0fbfc;margin-bottom:14px;"></p>
+      <div class="btn-row">
+        <button class="btn btn-sec" id="btn-wave-menu">MENU</button>
+        <button class="btn" id="btn-next-wave">NEXT WAVE ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
   <div id="pause-screen" class="overlay hidden">
-    <h1 style="color:#ffbe0b;font-size:34px;margin-bottom:16px;">PAUSED</h1>
-    <button class="btn" id="btn-resume">RESUME</button>
-    <button class="btn btn-sec" id="btn-menu-from-pause">MAIN MENU</button>
+    <div class="panel" style="max-width:340px;">
+      <h1 style="color:#ffbe0b;font-size:26px;margin-bottom:12px;">PAUSED</h1>
+      <div class="btn-row">
+        <button class="btn" id="btn-resume">RESUME</button>
+        <button class="btn btn-sec" id="btn-pause-menu">MENU</button>
+      </div>
+    </div>
   </div>
 
   <!-- End Screen -->
   <div id="end-screen" class="overlay hidden">
-    <h1 id="end-title" style="color:#ffbe0b;font-size:38px;margin-bottom:8px;">YOU WIN!</h1>
-    <p id="end-stats" style="font-size:16px;color:#e0fbfc;margin-bottom:18px;"></p>
-    <button class="btn" id="btn-retry">PLAY AGAIN</button>
-    <button class="btn btn-sec" id="btn-menu-from-end">STAGE SELECT</button>
+    <div class="panel" style="max-width:420px;">
+      <h1 id="end-title" style="color:#ffbe0b;font-size:28px;margin-bottom:6px;">YOU WIN!</h1>
+      <p id="end-stats" style="font-size:13px;color:#e0fbfc;margin-bottom:14px;"></p>
+      <div class="btn-row">
+        <button class="btn" id="btn-retry">PLAY AGAIN</button>
+        <button class="btn btn-sec" id="btn-end-menu">MENU</button>
+      </div>
+    </div>
   </div>
 </div>
 
 <script>
 (() => {
-  // Agar images 'assets/' folder mein hain to yahan 'assets/' likh do
-  const ASSET_PATH = '';
-
-  const STAGES = [
-    { id: 'gully',      name: 'GULLY STREET',    bg: 'bg_gully.png' },
-    { id: 'market',     name: 'MARKET',          bg: 'bg_market.png' },
-    { id: 'college',    name: 'COLLEGE ROAD',    bg: 'bg_college.png' },
-    { id: 'station',    name: 'RAILWAY STATION', bg: 'bg_station.png' },
-    { id: 'industrial', name: 'INDUSTRIAL AREA', bg: 'bg_industrial.png' },
-    { id: 'nightcity',  name: 'NIGHT CITY',      bg: 'bg_nightcity.png' },
-  ];
-
-  const IMAGE_FILES = {
-    logo: 'logo.png',
-    hero: 'hero_gully.png',
-    heroSheet: 'hero_gully_sheet.png',
-    fast: 'enemy_fast.png',
-    gangster: 'enemy_gangster.png',
-    heavy: 'enemy_heavy.png',
-    boss: 'boss_don.png',
-    ...Object.fromEntries(STAGES.map(s => [s.id, s.bg]))
-  };
-
-  const imgs = {};
-  for (const [k, file] of Object.entries(IMAGE_FILES)) {
-    const im = new Image();
-    im.src = ASSET_PATH + file;
-    imgs[k] = im;
-  }
-
-  // Update static UI paths
-  document.getElementById('menu-logo').src = ASSET_PATH + 'logo.png';
-  document.getElementById('hud-avatar').src = ASSET_PATH + 'hero_gully.png';
-
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height;
-  const GROUND_TOP = 300, GROUND_BOT = 510;
+  const W = canvas.width, H = canvas.height, GROUND_Y = 472;
 
-  let selectedStage = STAGES[0];
-  let state = 'menu'; // menu | playing | paused | end
-  let score = 0, combo = 0, comboTimer = 0;
-  let wave = 1, maxWaves = 3, screenShake = 0;
-  let particles = [], popups = [], enemies = [];
+  const CHARACTERS = [
+    { id: 'hero',     name: 'GULLY HERO',   img: 'hero_gully.png',     price: 0,    hp: 110, atk: 20, spd: 310, sig: 'bat',       sigIcon: 'ability_bat.png',       sigName: 'Bat Smash' },
+    { id: 'fast',     name: 'SPEEDY',       img: 'enemy_fast.png',     price: 400,  hp: 115, atk: 23, spd: 365, sig: 'lightning', sigIcon: 'ability_lightning.png', sigName: 'Lightning Dash' },
+    { id: 'gangster', name: 'RED GANGSTER', img: 'enemy_gangster.png', price: 800,  hp: 140, atk: 27, spd: 325, sig: 'doublefire',sigIcon: 'ability_fire.png',      sigName: 'Double Fire' },
+    { id: 'heavy',    name: 'HEAVY TANK',   img: 'enemy_heavy.png',    price: 1300, hp: 185, atk: 32, spd: 280, sig: 'smash',     sigIcon: 'ability_bat.png',       sigName: 'Ground Smash' },
+    { id: 'boss',     name: 'DON BHAI',     img: 'boss_don.png',       price: 2000, hp: 230, atk: 40, spd: 335, sig: 'mega',      sigIcon: 'ability_fire.png',      sigName: 'Mega Wave' },
+  ];
 
-  // Build Stage Select UI
-  const stageGrid = document.getElementById('stage-grid');
-  STAGES.forEach((st, idx) => {
-    const card = document.createElement('div');
-    card.className = 'stage-card' + (idx === 0 ? ' active' : '');
-    card.innerHTML = `<img src="${ASSET_PATH + st.bg}" alt="${st.name}"><span>${st.name}</span>`;
-    card.onclick = () => {
-      selectedStage = st;
-      document.querySelectorAll('.stage-card').forEach(c => c.classList.remove('active'));
-      card.classList.add('active');
-    };
-    stageGrid.appendChild(card);
+  const WAVES = [
+    { name: 'GULLY STREET',    diff: 'EASY',       bg: 'bg_gully.png',      enemies: ['fast'],                               hpMul: 0.75, dmgMul: 0.75, spdMul: 0.85, time: 65, reward: 20 },
+    { name: 'RAILWAY STATION', diff: 'MEDIUM',     bg: 'bg_station.png',    enemies: ['fast', 'gangster'],                   hpMul: 0.95, dmgMul: 0.95, spdMul: 0.95, time: 65, reward: 30 },
+    { name: 'MARKET',          diff: 'HARD',       bg: 'bg_market.png',     enemies: ['gangster', 'gangster', 'fast'],       hpMul: 1.10, dmgMul: 1.10, spdMul: 1.05, time: 70, reward: 40 },
+    { name: 'COLLEGE ROAD',    diff: 'VERY HARD',  bg: 'bg_college.png',    enemies: ['gangster', 'heavy', 'fast'],          hpMul: 1.25, dmgMul: 1.25, spdMul: 1.12, time: 75, reward: 50 },
+    { name: 'INDUSTRIAL AREA', diff: 'EXTREME',    bg: 'bg_industrial.png', enemies: ['heavy', 'heavy', 'gangster', 'fast'], hpMul: 1.45, dmgMul: 1.40, spdMul: 1.20, time: 80, reward: 65 },
+    { name: 'NIGHT CITY',      diff: 'FINAL BOSS', bg: 'bg_nightcity.png',  enemies: ['gangster', 'heavy', 'boss'],          hpMul: 1.60, dmgMul: 1.50, spdMul: 1.25, time: 90, reward: 100 },
+  ];
+
+  const MISSION_DEFS = [
+    { id: 'win1',   title: 'Win Wave 1',                 target: 1,  reward: 100, key: 'wave1Wins' },
+    { id: 'fire5',  title: 'Use Fire Ability 5 Times',   target: 5,  reward: 120, key: 'fireUses' },
+    { id: 'bat5',   title: 'Use Special Ability 5 Times',target: 5,  reward: 120, key: 'batUses' },
+    { id: 'combo5', title: 'Hit a 5x Combo',             target: 5,  reward: 150, key: 'maxCombo' },
+    { id: 'ko10',   title: 'Defeat 10 Enemies',          target: 10, reward: 200, key: 'totalKOs' },
+    { id: 'buy1',   title: 'Buy Any Character',          target: 1,  reward: 250, key: 'charsBought' },
+  ];
+
+  const SAVE_KEY = 'shubh_brawlers_v4';
+  const defaultSave = {
+    coins: 0, unlocked: ['hero'], selected: 'hero', claimed: [],
+    stats: { wave1Wins: 0, fireUses: 0, batUses: 0, maxCombo: 0, totalKOs: 0, charsBought: 0 }
+  };
+  let save = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') || defaultSave;
+  const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+
+  const imgs = {};
+  CHARACTERS.forEach(c => { const im = new Image(); im.src = c.img; imgs[c.id] = im; });
+  WAVES.forEach(w => { const im = new Image(); im.src = w.bg; imgs[w.bg] = im; });
+  ['ability_fire.png', 'ability_bat.png', 'ability_shield.png', 'ability_lightning.png'].forEach(src => {
+    const im = new Image(); im.src = src; imgs[src] = im;
   });
 
-  // Player
+  let state = 'menu', waveIdx = 0, timer = 60, combo = 0, comboTimer = 0, shake = 0;
+  let enemies = [], particles = [], popups = [], fireballs = [];
+
   const player = {
-    x: 180, y: 410, z: 0, vz: 0,
-    w: 72, h: 118, dir: 1,
-    hp: 100, maxHp: 100, sp: 100, maxSp: 100,
-    speed: 260, state: 'idle', timer: 0, hitFlash: 0, invuln: 0
+    x: 190, y: GROUND_Y, z: 0, vz: 0, w: 90, h: 150, dir: 1,
+    hp: 110, maxHp: 110, sp: 100, maxSp: 100,
+    atk: 20, speed: 310, state: 'idle', timer: 0, hitFlash: 0, invuln: 0,
+    shieldTime: 0, sigCd: 0, shieldCd: 0
+  };
+
+  function syncMenuCoins() {
+    document.getElementById('menu-coins').textContent = `🪙 ${save.coins} COINS`;
+    document.getElementById('shop-coins').textContent = `🪙 ${save.coins}`;
+    document.getElementById('mission-coins').textContent = `🪙 ${save.coins}`;
+    document.getElementById('coin-hud').textContent = `🪙 ${save.coins}`;
+  }
+  syncMenuCoins();
+
+  function renderShop() {
+    const grid = document.getElementById('char-grid');
+    grid.innerHTML = '';
+    CHARACTERS.forEach(c => {
+      const owned = save.unlocked.includes(c.id);
+      const active = save.selected === c.id;
+      const card = document.createElement('div');
+      card.className = 'char-card' + (active ? ' selected' : '');
+      card.innerHTML = `
+        <img src="${c.img}" alt="${c.name}" />
+        <div class="cname">${c.name}</div>
+        <div class="cstat">HP:${c.hp} • ATK:${c.atk} • SPD:${c.spd}</div>
+        <div class="csig">⚡ ${c.sigName}</div>
+        <button style="background:${active ? '#38b000' : (owned ? '#3a86ff' : '#ffbe0b')};color:${owned ? '#fff' : '#111'};">
+          ${active ? 'EQUIPPED' : (owned ? 'SELECT' : `BUY ${c.price} 🪙`)}
+        </button>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (owned) save.selected = c.id;
+        else if (save.coins >= c.price) {
+          save.coins -= c.price; save.unlocked.push(c.id); save.selected = c.id; save.stats.charsBought++;
+        } else { alert(`Aur ${c.price - save.coins} coins chahiye!`); return; }
+        persist(); syncMenuCoins(); renderShop();
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  function renderMissions() {
+    const list = document.getElementById('mission-list');
+    list.innerHTML = '';
+    MISSION_DEFS.forEach(m => {
+      const cur = Math.min(m.target, save.stats[m.key] || 0);
+      const done = cur >= m.target;
+      const claimed = save.claimed.includes(m.id);
+      const item = document.createElement('div');
+      item.className = 'mission-item';
+      item.innerHTML = `
+        <div>
+          <div class="m-title">${m.title}</div>
+          <div class="m-prog">Progress: ${cur}/${m.target} • Reward: +${m.reward} 🪙</div>
+        </div>
+                <button class="btn ${claimed ? 'btn-sec' : (done ? 'btn-green' : '')}" style="padding:6px 10px;font-size:10px;opacity:${done && !claimed ? 1 : 0.6};">
+          ${claimed ? 'CLAIMED' : (done ? 'CLAIM' : 'LOCKED')}
+        </button>
+      `;
+      const b = item.querySelector('button');
+      if (done && !claimed) b.onclick = () => {
+        save.claimed.push(m.id); save.coins += m.reward; persist(); syncMenuCoins(); renderMissions();
+      };
+      list.appendChild(item);
+    });
+  }
+
+  function requestFullLandscape() {
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+  }
+  document.getElementById('btn-fs').onclick = requestFullLandscape;
+  document.getElementById('btn-force-play').onclick = () => {
+    document.getElementById('rotate-overlay').classList.remove('show-rotate');
+    requestFullLandscape();
   };
 
   // Input
   const keys = {};
-  const touch = { up: false, down: false, left: false, right: false };
-
+  const move = { left: false, right: false };
   window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     keys[k] = true;
     if (state === 'playing') {
-      if (k === 'j') doAttack('punch');
-      if (k === 'k') doAttack('kick');
-      if (k === 'l') doAttack('special');
-      if (k === ' ') { e.preventDefault(); doJump(); }
+      if (k === 'j') attack('punch');
+      if (k === 'k') attack('kick');
+      if (k === ' ') { e.preventDefault(); jump(); }
+      if (k === 'l') useAbility('fire');
+      if (k === 'u') useAbility('sig');
+      if (k === 'i') useAbility('shield');
       if (k === 'p' || k === 'escape') togglePause();
-    } else if (state === 'paused' && (k === 'p' || k === 'escape')) {
-      togglePause();
-    }
+    } else if (state === 'paused' && (k === 'p' || k === 'escape')) togglePause();
   });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
-  document.querySelectorAll('.dpad button').forEach(btn => {
-    const d = btn.dataset.dir;
-    const on = e => { e.preventDefault(); touch[d] = true; btn.classList.add('pressed'); };
-    const off = e => { e.preventDefault(); touch[d] = false; btn.classList.remove('pressed'); };
-    btn.addEventListener('touchstart', on); btn.addEventListener('touchend', off);
-    btn.addEventListener('mousedown', on); btn.addEventListener('mouseup', off);
-    btn.addEventListener('mouseleave', off);
-  });
-  const bindBtn = (id, fn) => {
+  const bindHold = (id, dir) => {
     const el = document.getElementById(id);
-    const handler = e => { e.preventDefault(); if (state === 'playing') fn(); };
-    el.addEventListener('touchstart', handler);
-    el.addEventListener('mousedown', handler);
+    const on = e => { e.preventDefault(); move[dir] = true; el.classList.add('pressed'); };
+    const off = e => { e.preventDefault(); move[dir] = false; el.classList.remove('pressed'); };
+    el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off, { passive: false }); el.addEventListener('touchcancel', off);
+    el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
   };
-  bindBtn('t-punch', () => doAttack('punch'));
-  bindBtn('t-kick', () => doAttack('kick'));
-  bindBtn('t-jump', () => doJump());
-  bindBtn('t-sp', () => doAttack('special'));
+  bindHold('m-left', 'left'); bindHold('m-right', 'right');
 
-  // Buttons
-  document.getElementById('btn-play').onclick = startGame;
-  document.getElementById('btn-retry').onclick = startGame;
+  const bindTap = (id, fn) => {
+    const el = document.getElementById(id);
+    const h = e => { e.preventDefault(); if (state === 'playing') fn(); };
+    el.addEventListener('touchstart', h, { passive: false }); el.addEventListener('mousedown', h);
+  };
+  bindTap('t-punch', () => attack('punch'));
+  bindTap('t-kick', () => attack('kick'));
+  bindTap('t-jump', () => jump());
+  bindTap('t-fire', () => useAbility('fire'));
+  bindTap('t-sig', () => useAbility('sig'));
+  bindTap('t-shield', () => useAbility('shield'));
+
+  // Navigation
+  document.getElementById('btn-play').onclick = () => { requestFullLandscape(); waveIdx = 0; startWave(0); };
+  document.getElementById('btn-retry').onclick = () => { waveIdx = 0; startWave(0); };
+  document.getElementById('btn-next-wave').onclick = () => { waveIdx++; startWave(waveIdx); };
   document.getElementById('btn-pause').onclick = togglePause;
   document.getElementById('btn-resume').onclick = togglePause;
-  document.getElementById('btn-menu-from-pause').onclick = showMenu;
-  document.getElementById('btn-menu-from-end').onclick = showMenu;
+  ['btn-wave-menu', 'btn-pause-menu', 'btn-end-menu'].forEach(id => document.getElementById(id).onclick = showMenu);
+  document.getElementById('btn-open-shop').onclick = () => { renderShop(); document.getElementById('shop-screen').classList.remove('hidden'); };
+  document.getElementById('btn-close-shop').onclick = () => document.getElementById('shop-screen').classList.add('hidden');
+  document.getElementById('btn-open-missions').onclick = () => { renderMissions(); document.getElementById('mission-screen').classList.remove('hidden'); };
+  document.getElementById('btn-close-missions').onclick = () => document.getElementById('mission-screen').classList.add('hidden');
 
   function showMenu() {
     state = 'menu';
+    ['hud','hud-actions','touch-controls','wave-screen','pause-screen','end-screen'].forEach(id => document.getElementById(id).classList.add('hidden'));
     document.getElementById('menu-screen').classList.remove('hidden');
-    document.getElementById('pause-screen').classList.add('hidden');
-    document.getElementById('end-screen').classList.add('hidden');
-    document.getElementById('hud').classList.add('hidden');
-    document.getElementById('boss-hud').classList.add('hidden');
-    document.getElementById('touch-controls').classList.add('hidden');
+    syncMenuCoins();
   }
-
   function togglePause() {
-    if (state === 'playing') {
-      state = 'paused';
-      document.getElementById('pause-screen').classList.remove('hidden');
-    } else if (state === 'paused') {
-      state = 'playing';
-      document.getElementById('pause-screen').classList.add('hidden');
-    }
+    if (state === 'playing') { state = 'paused'; document.getElementById('pause-screen').classList.remove('hidden'); }
+    else if (state === 'paused') { state = 'playing'; document.getElementById('pause-screen').classList.add('hidden'); }
   }
 
-  function startGame() {
+  function startWave(idx) {
     state = 'playing';
-    score = 0; combo = 0; comboTimer = 0; wave = 1;
-    particles = []; popups = []; enemies = [];
-    player.x = 180; player.y = 410; player.z = 0; player.vz = 0;
-    player.hp = player.maxHp; player.sp = player.maxSp;
-    player.state = 'idle'; player.timer = 0; player.hitFlash = 0; player.invuln = 0;
+    const ch = CHARACTERS.find(c => c.id === save.selected) || CHARACTERS[0];
+    const w = WAVES[idx];
+    timer = w.time; combo = 0; comboTimer = 0;
+    particles = []; popups = []; fireballs = []; enemies = [];
 
-    document.getElementById('menu-screen').classList.add('hidden');
-    document.getElementById('pause-screen').classList.add('hidden');
-    document.getElementById('end-screen').classList.add('hidden');
-    document.getElementById('hud').classList.remove('hidden');
-    document.getElementById('touch-controls').classList.remove('hidden');
-    document.getElementById('hud-stage').textContent = selectedStage.name;
+    player.x = 180; player.z = 0; player.vz = 0;
+    player.maxHp = ch.hp; player.hp = ch.hp; player.sp = 100;
+    player.atk = ch.atk; player.speed = ch.spd;
+    player.shieldTime = 0; player.sigCd = 0; player.shieldCd = 0;
+    player.state = 'idle'; player.timer = 0;
+    document.getElementById('sig-icon').src = ch.sigIcon;
 
-    spawnWave(1);
+    w.enemies.forEach((type, i) => {
+      const base = {
+        fast:     { hp: 60,  spd: 145, dmg: 7,  w: 84,  h: 142, name: 'FAST FIGHTER' },
+        gangster: { hp: 85,  spd: 125, dmg: 10, w: 92,  h: 150, name: 'GANGSTER' },
+        heavy:    { hp: 125, spd: 95,  dmg: 14, w: 108, h: 162, name: 'HEAVY TANK' },
+        boss:     { hp: 230, spd: 112, dmg: 18, w: 132, h: 184, name: 'BOSS: DON BHAI' },
+      }[type];
+      const maxHp = Math.round(base.hp * w.hpMul);
+      enemies.push({
+        type, name: base.name, x: W - 170 + i * 160, y: GROUND_Y,
+        w: base.w, h: base.h, dir: -1,
+        hp: maxHp, maxHp, spd: base.spd * w.spdMul, dmg: Math.round(base.dmg * w.dmgMul),
+        atkCd: 1.0 + i * 0.35, hitFlash: 0
+      });
+    });
+
+    ['menu-screen','wave-screen','pause-screen','end-screen','shop-screen','mission-screen'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    ['hud','hud-actions','touch-controls'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+    document.getElementById('player-name-hud').textContent = ch.name;
+    document.getElementById('wave-badge').textContent = `WAVE ${idx + 1}/6 • ${w.name} (${w.diff})`;
     updateHUD();
   }
 
-  function spawnEnemy(type, xOffset = 0) {
-    const side = Math.random() > 0.35 ? 1 : -1;
-    const x = side === 1 ? W + 60 + xOffset : -60 - xOffset;
-    const y = GROUND_TOP + 30 + Math.random() * (GROUND_BOT - GROUND_TOP - 50);
-    const configs = {
-      fast:     { img: 'fast',     hp: 45,  spd: 145, dmg: 6,  w: 64, h: 112, pts: 120, isBoss: false },
-      gangster: { img: 'gangster', hp: 65,  spd: 115, dmg: 9,  w: 70, h: 118, pts: 180, isBoss: false },
-      heavy:    { img: 'heavy',    hp: 110, spd: 82,  dmg: 14, w: 86, h: 130, pts: 280, isBoss: false },
-      boss:     { img: 'boss',     hp: 260, spd: 96,  dmg: 18, w: 108, h: 148, pts: 1000, isBoss: true },
-    };
-    const c = configs[type];
-    enemies.push({
-      type, x, y, w: c.w, h: c.h, dir: side === 1 ? -1 : 1,
-      hp: c.hp, maxHp: c.hp, spd: c.spd, dmg: c.dmg, pts: c.pts,
-      img: c.img, isBoss: c.isBoss,
-      atkCd: 0.9 + Math.random() * 0.7, hitFlash: 0, state: 'chase'
-    });
-  }
-
-  function spawnWave(w) {
-    if (w === 1) {
-      spawnEnemy('fast', 0);
-      spawnEnemy('fast', 90);
-      spawnEnemy('gangster', 160);
-    } else if (w === 2) {
-      spawnEnemy('gangster', 0);
-      spawnEnemy('gangster', 80);
-      spawnEnemy('heavy', 170);
-      spawnEnemy('fast', 240);
-    } else if (w === 3) {
-      spawnEnemy('boss', 40);
-      spawnEnemy('fast', 150);
-      spawnEnemy('gangster', 210);
-      document.getElementById('boss-hud').classList.remove('hidden');
-    }
-  }
-
-  function doJump() {
-    if (player.z === 0) {
-      player.vz = 520;
-      player.state = 'jump';
-    }
-  }
-
-  function doAttack(type) {
+  function jump() { if (player.z === 0) { player.vz = 560; player.state = 'jump'; } }
+  function attack(type) {
     if (player.state === 'hurt') return;
-    if (type === 'special') {
+    if (type === 'punch') { player.state = 'punch'; player.timer = 0.19; hitEnemies(125, player.atk, false); }
+    else { player.state = 'kick'; player.timer = 0.25; hitEnemies(145, Math.round(player.atk * 1.25), false); }
+  }
+
+  function useAbility(ab) {
+    const ch = CHARACTERS.find(c => c.id === save.selected) || CHARACTERS[0];
+    if (ab === 'fire') {
       if (player.sp < 35) return;
-      player.sp -= 35;
-      player.state = 'special';
-      player.timer = 0.42;
-      spawnBurst(player.x + player.dir * 55, player.y - player.h * 0.5, '#00e5ff', 20);
-      hitEnemies(150, 56, 38, true);
-      screenShake = 10;
-    } else if (type === 'punch') {
-      player.state = 'punch';
-      player.timer = 0.22;
-      hitEnemies(95, 36, 18, false);
-    } else if (type === 'kick') {
-      player.state = 'kick';
-      player.timer = 0.28;
-      hitEnemies(110, 40, 26, false);
+      player.sp -= 35; save.stats.fireUses++; persist();
+      fireballs.push({ x: player.x + player.dir * 45, y: player.y - 82, dir: player.dir, life: 1.4 });
+      popups.push({ x: player.x, y: player.y - 165, txt: 'FIRE!', col: '#ff6b00', life: 0.6 });
+      shake = 5;
+    } else if (ab === 'sig') {
+      if (player.sigCd > 0) return;
+      player.sigCd = 3.5; save.stats.batUses++; persist();
+      if (ch.sig === 'lightning') {
+        player.x = Math.max(50, Math.min(W - 50, player.x + player.dir * 200));
+        hitEnemies(190, Math.round(player.atk * 1.8), true);
+        burst(player.x, player.y - 75, '#00f5d4', 18);
+      } else if (ch.sig === 'doublefire') {
+        fireballs.push({ x: player.x + player.dir * 45, y: player.y - 95, dir: player.dir, life: 1.4 });
+        fireballs.push({ x: player.x + player.dir * 10, y: player.y - 62, dir: player.dir, life: 1.4 });
+      } else if (ch.sig === 'smash') {
+        hitEnemies(260, Math.round(player.atk * 2.1), true);
+        burst(player.x, player.y - 30, '#ffbe0b', 24);
+      } else if (ch.sig === 'mega') {
+        fireballs.push({ x: player.x + player.dir * 45, y: player.y - 85, dir: player.dir, life: 1.6 });
+        player.shieldTime = 2.0;
+        hitEnemies(220, Math.round(player.atk * 2.2), true);
+      } else {
+        player.state = 'bat'; player.timer = 0.32;
+        hitEnemies(195, Math.round(player.atk * 1.9), true);
+        burst(player.x + player.dir * 90, player.y - 80, '#ffd166', 18);
+      }
+      popups.push({ x: player.x, y: player.y - 165, txt: ch.sigName.toUpperCase() + '!', col: '#ffd166', life: 0.65 });
+      shake = 9;
+    } else if (ab === 'shield') {
+      if (player.shieldCd > 0) return;
+      player.shieldCd = 7.0; player.shieldTime = 3.2;
+      popups.push({ x: player.x, y: player.y - 165, txt: 'SHIELD!', col: '#48cae4', life: 0.65 });
     }
   }
 
-  function hitEnemies(range, zTol, dmg, knockback) {
-    let hitAny = false;
+  function damageEnemy(e, dmg, knock, col) {
+    e.hp -= dmg; e.hitFlash = 0.14;
+    e.x = Math.max(50, Math.min(W - 50, e.x + player.dir * (knock ? 78 : 22)));
+    burst(e.x, e.y - e.h * 0.55, col || '#ffbe0b', knock ? 14 : 7);
+    popups.push({ x: e.x, y: e.y - e.h, txt: `-${dmg}`, col: col || '#ffbe0b', life: 0.6 });
+    combo++; comboTimer = 2.3;
+    if (combo > save.stats.maxCombo) { save.stats.maxCombo = combo; persist(); }
+    player.sp = Math.min(player.maxSp, player.sp + 9);
+  }
+  function hitEnemies(range, dmg, knock) {
+    let hit = false;
     enemies.forEach(e => {
       const dx = (e.x - player.x) * player.dir;
-      const dy = Math.abs(e.y - player.y);
-      if (dx >= -20 && dx <= range && dy <= zTol) {
-        e.hp -= dmg;
-        e.hitFlash = 0.14;
-        e.x += player.dir * (knockback ? 56 : 18);
-        spawnBurst(e.x, e.y - e.h * 0.55, knockback ? '#00f5d4' : '#ffbe0b', knockback ? 14 : 7);
-        popups.push({ x: e.x, y: e.y - e.h, txt: `-${dmg}`, col: '#ffbe0b', life: 0.65 });
-        combo++; comboTimer = 2.0; score += 25 + combo * 5;
-        player.sp = Math.min(player.maxSp, player.sp + 6);
-        hitAny = true;
-      }
+      if (dx >= -25 && dx <= range) { damageEnemy(e, dmg, knock, '#ffbe0b'); hit = true; }
     });
-    if (hitAny) screenShake = Math.max(screenShake, 5);
+    if (hit) shake = Math.max(shake, 5);
+    cleanupEnemies();
+  }
+  function cleanupEnemies() {
     enemies = enemies.filter(e => {
-      if (e.hp <= 0) {
-        score += e.pts;
-        spawnBurst(e.x, e.y - e.h * 0.5, '#ff595e', 18);
-        if (e.isBoss) document.getElementById('boss-hud').classList.add('hidden');
-        return false;
-      }
+      if (e.hp <= 0) { burst(e.x, e.y - e.h * 0.5, '#ff4d6d', 20); save.stats.totalKOs++; persist(); return false; }
       return true;
     });
   }
-
-  function spawnBurst(x, y, color, count) {
-    for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 70 + Math.random() * 210;
-      particles.push({
-        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-        r: 3 + Math.random() * 4, color, life: 0.35 + Math.random() * 0.25
-      });
+  function burst(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 210;
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 3 + Math.random() * 4, color, life: 0.36 });
     }
   }
-
   function updateHUD() {
     document.getElementById('hp-fill').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
     document.getElementById('sp-fill').style.width = Math.max(0, (player.sp / player.maxSp) * 100) + '%';
-    document.getElementById('hud-score').textContent = `SCORE: ${score} | WAVE: ${wave}/${maxWaves}`;
-    const boss = enemies.find(e => e.isBoss);
-    if (boss) {
-      document.getElementById('boss-hud').classList.remove('hidden');
-      document.getElementById('boss-bar-fill').style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
-    }
-  }
-
-  function endGame(won) {
-    state = 'end';
-    document.getElementById('touch-controls').classList.add('hidden');
-    document.getElementById('boss-hud').classList.add('hidden');
-    document.getElementById('end-title').textContent = won ? 'YOU WIN!' : 'KNOCKED OUT!';
-    document.getElementById('end-title').style.color = won ? '#ffbe0b' : '#ff4d6d';
-    document.getElementById('end-stats').textContent = `Stage: ${selectedStage.name}  •  Final Score: ${score}`;
-    document.getElementById('end-screen').classList.remove('hidden');
+    document.getElementById('coin-hud').textContent = `🪙 ${save.coins}`;
+    document.getElementById('timer-txt').textContent = Math.max(0, Math.ceil(timer));
+    document.getElementById('enemy-left').textContent = `LEFT: ${enemies.length}`;
+    if (enemies[0]) {
+      document.getElementById('enemy-name').textContent = enemies[0].name;
+      document.getElementById('ehp-fill').style.width = Math.max(0, (enemies[0].hp / enemies[0].maxHp) * 100) + '%';
+    } else document.getElementById('ehp-fill').style.width = '0%';
+    document.getElementById('t-fire').classList.toggle('cd', player.sp < 35);
+    document.getElementById('t-sig').classList.toggle('cd', player.sigCd > 0);
+    document.getElementById('t-shield').classList.toggle('cd', player.shieldCd > 0);
   }
 
   function update(dt) {
     if (state !== 'playing') return;
+    timer -= dt;
+    if (timer <= 0) { endGame(false, 'TIME UP!'); return; }
 
-    // Move
-    let mx = 0, my = 0;
-    if (keys['a'] || keys['arrowleft'] || touch.left) mx -= 1;
-    if (keys['d'] || keys['arrowright'] || touch.right) mx += 1;
-    if (keys['w'] || keys['arrowup'] || touch.up) my -= 1;
-    if (keys['s'] || keys['arrowdown'] || touch.down) my += 1;
-
+    let mx = 0;
+    if (keys['a'] || keys['arrowleft'] || move.left) mx -= 1;
+    if (keys['d'] || keys['arrowright'] || move.right) mx += 1;
     if (mx !== 0) player.dir = mx > 0 ? 1 : -1;
-    if (player.state !== 'hurt') {
-      player.x = Math.max(40, Math.min(W - 40, player.x + mx * player.speed * dt));
-      player.y = Math.max(GROUND_TOP, Math.min(GROUND_BOT, player.y + my * (player.speed * 0.68) * dt));
-    }
+    player.x = Math.max(50, Math.min(W - 50, player.x + mx * player.speed * dt));
 
-    // Jump physics
     if (player.z > 0 || player.vz > 0) {
-      player.z += player.vz * dt;
-      player.vz -= 1300 * dt;
+      player.z += player.vz * dt; player.vz -= 1350 * dt;
       if (player.z <= 0) { player.z = 0; player.vz = 0; if (player.state === 'jump') player.state = 'idle'; }
     }
-
-    if (player.timer > 0) {
-      player.timer -= dt;
-      if (player.timer <= 0 && player.z === 0) player.state = 'idle';
-    } else if (player.z === 0) {
-      player.state = (mx || my) ? 'walk' : 'idle';
-    }
+    if (player.timer > 0) { player.timer -= dt; if (player.timer <= 0 && player.z === 0) player.state = 'idle'; }
     if (player.hitFlash > 0) player.hitFlash -= dt;
     if (player.invuln > 0) player.invuln -= dt;
-    player.sp = Math.min(player.maxSp, player.sp + 4 * dt);
+    if (player.shieldTime > 0) player.shieldTime -= dt;
+    if (player.sigCd > 0) player.sigCd -= dt;
+    if (player.shieldCd > 0) player.shieldCd -= dt;
+    player.sp = Math.min(player.maxSp, player.sp + 6 * dt);
+    if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
 
-    if (comboTimer > 0) {
-      comboTimer -= dt;
-      if (comboTimer <= 0) combo = 0;
-    }
+    fireballs.forEach(f => {
+      f.x += f.dir * 520 * dt; f.life -= dt;
+      enemies.forEach(e => {
+        if (Math.abs(f.x - e.x) < 50 && f.life > 0) {
+          damageEnemy(e, Math.round(player.atk * 2.1), true, '#ff4d00');
+          burst(e.x, e.y - 80, '#ff6b00', 18); f.life = 0;
+        }
+      });
+      cleanupEnemies();
+    });
+    fireballs = fireballs.filter(f => f.life > 0 && f.x > -40 && f.x < W + 40);
 
-    // Enemies AI
     enemies.forEach(e => {
       if (e.hitFlash > 0) e.hitFlash -= dt;
       const dx = player.x - e.x;
-      const dy = player.y - e.y;
-      const dist = Math.hypot(dx, dy);
       e.dir = dx >= 0 ? 1 : -1;
-
-      if (Math.abs(dx) > 68 || Math.abs(dy) > 22) {
-        e.x += (dx / (dist || 1)) * e.spd * dt;
-        e.y += (dy / (dist || 1)) * (e.spd * 0.65) * dt;
-        e.y = Math.max(GROUND_TOP, Math.min(GROUND_BOT, e.y));
-      } else {
+      if (Math.abs(dx) > 95) e.x += Math.sign(dx) * e.spd * dt;
+      else {
         e.atkCd -= dt;
         if (e.atkCd <= 0) {
-          e.atkCd = e.isBoss ? 1.1 : 1.45;
-          if (player.z < 30 && player.invuln <= 0) {
-            player.hp -= e.dmg;
-            player.hitFlash = 0.2;
-            player.invuln = 0.45;
-            player.state = 'hurt'; player.timer = 0.18;
-            screenShake = 6;
-            popups.push({ x: player.x, y: player.y - player.h, txt: `-${e.dmg}`, col: '#ff4d6d', life: 0.6 });
-            if (player.hp <= 0) { endGame(false); return; }
-          }
+          e.atkCd = 1.18;
+          if (player.z < 35 && player.invuln <= 0 && player.shieldTime <= 0) {
+            player.hp -= e.dmg; player.hitFlash = 0.2; player.invuln = 0.4; shake = 6;
+            popups.push({ x: player.x, y: player.y - 150, txt: `-${e.dmg}`, col: '#ff4d6d', life: 0.6 });
+            if (player.hp <= 0) { endGame(false, 'KNOCKED OUT!'); return; }
+          } else if (player.shieldTime > 0) popups.push({ x: player.x, y: player.y - 150, txt: 'BLOCKED', col: '#48cae4', life: 0.45 });
         }
       }
     });
 
-    // Next wave
     if (enemies.length === 0) {
-      if (wave < maxWaves) {
-        wave++;
-        popups.push({ x: W / 2, y: 180, txt: `WAVE ${wave}!`, col: '#ffbe0b', life: 1.2, big: true });
-        spawnWave(wave);
-      } else {
-        endGame(true);
-      }
+      const rw = WAVES[waveIdx].reward;
+      save.coins += rw;
+      if (waveIdx === 0) save.stats.wave1Wins++;
+      persist();
+      if (waveIdx < WAVES.length - 1) {
+        state = 'waveclear';
+        document.getElementById('wave-clear-title').textContent = `WAVE ${waveIdx + 1} CLEAR!`;
+        document.getElementById('wave-clear-sub').textContent = `Reward: +${rw} 🪙 • Next: ${WAVES[waveIdx + 1].name} (${WAVES[waveIdx + 1].diff})`;
+        document.getElementById('wave-screen').classList.remove('hidden');
+      } else endGame(true, '🏆 CHAMPION! +100 COINS');
     }
 
-    // Particles & popups
     particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
     particles = particles.filter(p => p.life > 0);
-    popups.forEach(p => { p.y -= 42 * dt; p.life -= dt; });
+    popups.forEach(p => { p.y -= 38 * dt; p.life -= dt; });
     popups = popups.filter(p => p.life > 0);
-    if (screenShake > 0) screenShake = Math.max(0, screenShake - 28 * dt);
-
+    if (shake > 0) shake = Math.max(0, shake - 28 * dt);
     updateHUD();
   }
 
-  function drawChar(im, x, y, z, w, h, dir, hitFlash, label) {
-    // Ground shadow
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    ctx.beginPath();
-    ctx.ellipse(x, y, w * 0.42, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  function endGame(won, title) {
+    state = 'end';
+    document.getElementById('end-title').textContent = title;
+    document.getElementById('end-title').style.color = won ? '#ffbe0b' : '#ff4d6d';
+    document.getElementById('end-stats').textContent = `Wave: ${waveIdx + 1}/6 • Total Coins: ${save.coins} 🪙`;
+    document.getElementById('end-screen').classList.remove('hidden');
+  }
 
+  function drawChar(im, x, y, z, w, h, dir, hitFlash, shield) {
     ctx.save();
-    ctx.translate(x, y - z);
-    ctx.scale(dir, 1);
-    if (hitFlash > 0) ctx.filter = 'brightness(2.2) saturate(0.2)';
-    if (im && im.complete && im.naturalWidth > 0) {
-      ctx.drawImage(im, -w / 2, -h, w, h);
-    } else {
-      ctx.fillStyle = label === 'hero' ? '#3a86ff' : '#e63946';
-      ctx.fillRect(-w / 2, -h, w, h);
-    }
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.ellipse(x, y, w * 0.42, 10, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+    ctx.save();
+    ctx.translate(x, y - z); ctx.scale(dir, 1);
+    if (hitFlash > 0) ctx.filter = 'brightness(2.2) saturate(0.2)';
+    if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -w / 2, -h, w, h);
+    ctx.restore();
+    if (shield > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(x, y - z - h * 0.5, h * 0.54, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function render() {
     ctx.save();
-    if (screenShake > 0) {
-      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-    }
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    const bg = imgs[WAVES[waveIdx].bg];
+    if (bg && bg.complete && bg.naturalWidth > 0) ctx.drawImage(bg, 0, 0, W, H);
+    else { ctx.fillStyle = '#151526'; ctx.fillRect(0, 0, W, H); }
 
-    // Background
-    const bgImg = imgs[selectedStage.id];
-    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-      ctx.drawImage(bgImg, 0, 0, W, H);
-    } else {
-      ctx.fillStyle = '#1b1b32';
-      ctx.fillRect(0, 0, W, H);
-    }
+    const lunge = (player.state === 'punch' || player.state === 'kick' || player.state === 'bat') ? player.dir * 18 : 0;
+    drawChar(imgs[save.selected], player.x + lunge, player.y, player.z, player.w, player.h, player.dir, player.hitFlash, player.shieldTime);
+    enemies.forEach(e => drawChar(imgs[e.type], e.x, e.y, 0, e.w, e.h, e.dir, e.hitFlash, 0));
 
-    // Depth sort player + enemies by y
-    const entities = [
-      { type: 'player', y: player.y },
-      ...enemies.map(e => ({ type: 'enemy', y: e.y, e }))
-    ].sort((a, b) => a.y - b.y);
-
-    entities.forEach(item => {
-      if (item.type === 'player') {
-        const bounce = player.state === 'walk' ? Math.abs(Math.sin(performance.now() * 0.015)) * 7 : 0;
-        const lunge = (player.state === 'punch' || player.state === 'kick' || player.state === 'special') ? player.dir * 12 : 0;
-        drawChar(imgs.hero, player.x + lunge, player.y, player.z + bounce, player.w, player.h, player.dir, player.hitFlash, 'hero');
-      } else {
-        const e = item.e;
-        drawChar(imgs[e.img], e.x, e.y, 0, e.w, e.h, e.dir, e.hitFlash, 'enemy');
-        if (!e.isBoss) {
-          ctx.fillStyle = 'rgba(0,0,0,0.7)';
-          ctx.fillRect(e.x - 24, e.y - e.h - 12, 48, 6);
-          ctx.fillStyle = '#ff4d6d';
-          ctx.fillRect(e.x - 23, e.y - e.h - 11, 46 * Math.max(0, e.hp / e.maxHp), 4);
-        }
+    fireballs.forEach(f => {
+      const fi = imgs['ability_fire.png'];
+      ctx.save(); ctx.translate(f.x, f.y); ctx.scale(f.dir, 1);
+      if (fi && fi.complete && fi.naturalWidth > 0) ctx.drawImage(fi, -32, -32, 64, 64);
+      else {
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+        g.addColorStop(0, '#fff3b0'); g.addColorStop(0.5, '#ff6b00'); g.addColorStop(1, 'rgba(255,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.restore();
     });
 
-    // Particles
     particles.forEach(p => {
-      ctx.globalAlpha = Math.max(0, p.life * 2);
-      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0, p.life * 2.5); ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
     });
     ctx.globalAlpha = 1;
-
-    // Popups
     popups.forEach(p => {
-      ctx.font = p.big ? '900 36px sans-serif' : '900 18px sans-serif';
-      ctx.textAlign = 'center';
+      ctx.font = '900 21px sans-serif'; ctx.textAlign = 'center';
       ctx.fillStyle = '#000'; ctx.fillText(p.txt, p.x + 2, p.y + 2);
       ctx.fillStyle = p.col; ctx.fillText(p.txt, p.x, p.y);
     });
-
-    // Combo Badge
     if (combo >= 2 && state === 'playing') {
-      ctx.font = '900 28px sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#000'; ctx.fillText(`${combo}x COMBO!`, W - 22, 92);
-      ctx.fillStyle = '#ffbe0b'; ctx.fillText(`${combo}x COMBO!`, W - 24, 90);
+      ctx.font = '900 26px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillStyle = '#000'; ctx.fillText(`${combo}x COMBO!`, 20, 128);
+      ctx.fillStyle = '#ffbe0b'; ctx.fillText(`${combo}x COMBO!`, 18, 126);
     }
-
     ctx.restore();
   }
 
   let last = performance.now();
   function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    update(dt);
-    render();
-    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    update(dt); render(); requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
 })();
