@@ -291,8 +291,7 @@
     { id: 'boss',     name: 'DON BHAI',     img: 'boss_don.png',       price: 2000, hp: 230, atk: 40, spd: 335, sig: 'mega',      sigIcon: 'ability_fire.png',      sigName: 'Mega Wave' },
   ];
 
-  
-      const WAVES = [
+  const WAVES = [
     { name: 'GULLY STREET',    diff: 'EASY',       bg: 'bg_gully.jpg',      enemies: ['fast'],                               hpMul: 0.75, dmgMul: 0.75, spdMul: 0.85, time: 65, reward: 20 },
     { name: 'RAILWAY STATION', diff: 'MEDIUM',     bg: 'bg_station.jpg',    enemies: ['fast', 'gangster'],                   hpMul: 0.95, dmgMul: 0.95, spdMul: 0.95, time: 65, reward: 30 },
     { name: 'MARKET',          diff: 'HARD',       bg: 'bg_market.jpg',     enemies: ['gangster', 'gangster', 'fast'],       hpMul: 1.10, dmgMul: 1.10, spdMul: 1.05, time: 70, reward: 40 },
@@ -487,17 +486,17 @@
 
     w.enemies.forEach((type, i) => {
       const base = {
-        fast:     { hp: 60,  spd: 145, dmg: 7,  w: 84,  h: 142, name: 'FAST FIGHTER' },
-        gangster: { hp: 85,  spd: 125, dmg: 10, w: 92,  h: 150, name: 'GANGSTER' },
-        heavy:    { hp: 125, spd: 95,  dmg: 14, w: 108, h: 162, name: 'HEAVY TANK' },
-        boss:     { hp: 230, spd: 112, dmg: 18, w: 132, h: 184, name: 'BOSS: DON BHAI' },
+        fast:     { hp: 45,  spd: 120, dmg: 5,  w: 84,  h: 142, name: 'FAST FIGHTER' },
+        gangster: { hp: 65,  spd: 105, dmg: 7,  w: 92,  h: 150, name: 'GANGSTER' },
+        heavy:    { hp: 95,  spd: 82,  dmg: 10, w: 108, h: 162, name: 'HEAVY TANK' },
+        boss:     { hp: 170, spd: 95,  dmg: 13, w: 132, h: 184, name: 'BOSS: DON BHAI' },
       }[type];
       const maxHp = Math.round(base.hp * w.hpMul);
       enemies.push({
         type, name: base.name, x: W - 170 + i * 160, y: GROUND_Y,
         w: base.w, h: base.h, dir: -1,
         hp: maxHp, maxHp, spd: base.spd * w.spdMul, dmg: Math.round(base.dmg * w.dmgMul),
-        atkCd: 1.0 + i * 0.35, hitFlash: 0
+        atkCd: 1.0 + i * 0.35, atkAnim: 0, hitFlash: 0
       });
     });
 
@@ -509,10 +508,16 @@
   }
 
   function jump() { if (player.z === 0) { player.vz = 560; player.state = 'jump'; } }
+
   function attack(type) {
     if (player.state === 'hurt') return;
-    if (type === 'punch') { player.state = 'punch'; player.timer = 0.19; hitEnemies(125, player.atk, false); }
-    else { player.state = 'kick'; player.timer = 0.25; hitEnemies(145, Math.round(player.atk * 1.25), false); }
+    if (type === 'punch') {
+      player.state = 'punch'; player.timer = 0.22;
+      hitEnemies(175, Math.round(player.atk * 1.4), true);
+    } else {
+      player.state = 'kick'; player.timer = 0.28;
+      hitEnemies(195, Math.round(player.atk * 1.7), true);
+    }
   }
 
   function useAbility(ab) {
@@ -563,27 +568,36 @@
     if (combo > save.stats.maxCombo) { save.stats.maxCombo = combo; persist(); }
     player.sp = Math.min(player.maxSp, player.sp + 9);
   }
+
   function hitEnemies(range, dmg, knock) {
     let hit = false;
     enemies.forEach(e => {
-      const dx = (e.x - player.x) * player.dir;
-      if (dx >= -25 && dx <= range) { damageEnemy(e, dmg, knock, '#ffbe0b'); hit = true; }
+      const dist = Math.abs(e.x - player.x);
+      if (dist <= range) {
+        if (e.x >= player.x) player.dir = 1;
+        else player.dir = -1;
+        damageEnemy(e, dmg, knock, '#ffbe0b');
+        hit = true;
+      }
     });
-    if (hit) shake = Math.max(shake, 5);
+    if (hit) shake = Math.max(shake, 7);
     cleanupEnemies();
   }
+
   function cleanupEnemies() {
     enemies = enemies.filter(e => {
       if (e.hp <= 0) { burst(e.x, e.y - e.h * 0.5, '#ff4d6d', 20); save.stats.totalKOs++; persist(); return false; }
       return true;
     });
   }
+
   function burst(x, y, color, n) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 210;
       particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 3 + Math.random() * 4, color, life: 0.36 });
     }
   }
+
   function updateHUD() {
     document.getElementById('hp-fill').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
     document.getElementById('sp-fill').style.width = Math.max(0, (player.sp / player.maxSp) * 100) + '%';
@@ -637,18 +651,36 @@
 
     enemies.forEach(e => {
       if (e.hitFlash > 0) e.hitFlash -= dt;
+      if (e.atkAnim > 0) e.atkAnim -= dt;
+
       const dx = player.x - e.x;
+      const dist = Math.abs(dx);
       e.dir = dx >= 0 ? 1 : -1;
-      if (Math.abs(dx) > 95) e.x += Math.sign(dx) * e.spd * dt;
-      else {
+
+      if (dist > 105) {
+        e.x += Math.sign(dx) * e.spd * dt;
+      } else {
         e.atkCd -= dt;
         if (e.atkCd <= 0) {
-          e.atkCd = 1.18;
-          if (player.z < 35 && player.invuln <= 0 && player.shieldTime <= 0) {
-            player.hp -= e.dmg; player.hitFlash = 0.2; player.invuln = 0.4; shake = 6;
-            popups.push({ x: player.x, y: player.y - 150, txt: `-${e.dmg}`, col: '#ff4d6d', life: 0.6 });
+          e.atkCd = 0.85 + Math.random() * 0.6;
+          e.atkAnim = 0.22;
+          e.x += e.dir * 24;
+
+          if (player.z < 38 && player.invuln <= 0 && player.shieldTime <= 0) {
+            player.hp -= e.dmg;
+            player.hitFlash = 0.22;
+            player.invuln = 0.35;
+            player.x = Math.max(50, Math.min(W - 50, player.x + e.dir * 32));
+            shake = 7;
+            burst(player.x, player.y - 80, '#ff4d6d', 12);
+            popups.push({ x: player.x, y: player.y - 155, txt: `-${e.dmg}`, col: '#ff4d6d', life: 0.6 });
             if (player.hp <= 0) { endGame(false, 'KNOCKED OUT!'); return; }
-          } else if (player.shieldTime > 0) popups.push({ x: player.x, y: player.y - 150, txt: 'BLOCKED', col: '#48cae4', life: 0.45 });
+          } else if (player.shieldTime > 0) {
+            burst(player.x, player.y - 80, '#00f5d4', 10);
+            popups.push({ x: player.x, y: player.y - 155, txt: 'BLOCKED!', col: '#48cae4', life: 0.5 });
+          } else if (player.z >= 38) {
+            popups.push({ x: player.x, y: player.y - 165, txt: 'DODGED!', col: '#9ef01a', life: 0.45 });
+          }
         }
       }
     });
@@ -709,7 +741,10 @@
 
     const lunge = (player.state === 'punch' || player.state === 'kick' || player.state === 'bat') ? player.dir * 18 : 0;
     drawChar(imgs[save.selected], player.x + lunge, player.y, player.z, player.w, player.h, player.dir, player.hitFlash, player.shieldTime);
-    enemies.forEach(e => drawChar(imgs[e.type], e.x, e.y, 0, e.w, e.h, e.dir, e.hitFlash, 0));
+    enemies.forEach(e => {
+      const eLunge = (e.atkAnim && e.atkAnim > 0) ? e.dir * 22 : 0;
+      drawChar(imgs[e.type], e.x + eLunge, e.y, 0, e.w, e.h, e.dir, e.hitFlash, 0);
+    });
 
     fireballs.forEach(f => {
       const fi = imgs['ability_fire.png'];
