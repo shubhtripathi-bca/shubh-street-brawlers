@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Desi Street Brawlers</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #090910; color: #fff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    #game-wrap {
+      position: relative; width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #1a152e 0%, #07070c 100%);
+    }
+    canvas {
+      display: block; max-width: 100%; max-height: 100%;
+      width: 100%; height: 100%; object-fit: contain;
+      background: #000;
+    }
+    /* Screens / Overlays */
+    .overlay {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(6, 6, 14, 0.86); backdrop-filter: blur(4px);
+      z-index: 20; padding: 16px; text-align: center;
+    }
+    .hidden { display: none !important; }
+    .logo-img {
+      max-width: min(360px, 75vw); max-height: 140px; object-fit: contain;
+      margin-bottom: 14px; filter: drop-shadow(0 0 18px rgba(255, 196, 0, 0.45));
+    }
+    .btn {
+      background: linear-gradient(180deg, #ffbe0b 0%, #fb5607 100%);
+      color: #111; font-weight: 900; font-size: 16px; letter-spacing: 0.8px;
+      border: 2px solid #fff3b0; border-radius: 10px;
+      padding: 12px 28px; cursor: pointer; margin: 6px;
+      box-shadow: 0 5px 0 #9e2a2b, 0 8px 20px rgba(0,0,0,0.45);
+      transition: transform 0.08s;
+      text-transform: uppercase;
+    }
+    .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #9e2a2b; }
+    .btn-sec {
+      background: linear-gradient(180deg, #3a86ff 0%, #1d3557 100%);
+      color: #fff; border-color: #a8dadc; box-shadow: 0 5px 0 #0b192c;
+    }
+    .stage-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(110px, 160px));
+      gap: 10px; margin: 14px 0 18px; width: 100%; max-width: 520px;
+    }
+    .stage-card {
+      background: #161626; border: 2px solid #3f3f6b; border-radius: 10px;
+      overflow: hidden; cursor: pointer; transition: transform 0.12s, border-color 0.12s;
+    }
+    .stage-card.active { border-color: #ffbe0b; transform: scale(1.04); box-shadow: 0 0 14px rgba(255,190,11,0.5); }
+    .stage-card img { width: 100%; height: 64px; object-fit: cover; display: block; background: #222; }
+    .stage-card span { display: block; padding: 5px; font-size: 11px; font-weight: 800; letter-spacing: 0.4px; }
+    .ctrl-hint {
+      font-size: 12px; color: #b8c0ff; margin-top: 10px; opacity: 0.9;
+    }
+    /* HUD */
+    #hud {
+      position: absolute; top: 0; left: 0; right: 0;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 10px 14px; pointer-events: none; z-index: 10;
+    }
+    .hud-left { display: flex; align-items: center; gap: 8px; }
+    .avatar {
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 2px solid #ffbe0b; background: #141428; overflow: hidden;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+    .bars { display: flex; flex-direction: column; gap: 4px; width: min(200px, 42vw); }
+    .bar-bg {
+      height: 14px; background: rgba(0,0,0,0.75); border: 2px solid #fff;
+      border-radius: 6px; overflow: hidden;
+    }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #38b000, #9ef01a); width: 100%; transition: width 0.1s; }
+    .sp-fill { height: 100%; background: linear-gradient(90deg, #0096c7, #48cae4); width: 100%; transition: width 0.1s; }
+    .hud-mid {
+      font-weight: 900; font-size: 15px; color: #ffd166;
+      text-shadow: 0 2px 6px #000; text-align: center;
+    }
+    .hud-right { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+    .pause-btn {
+      background: rgba(20,20,38,0.85); color: #fff; border: 2px solid #fff;
+      border-radius: 8px; padding: 6px 10px; font-weight: 900; cursor: pointer;
+    }
+    #boss-hud {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      width: min(340px, 72vw); z-index: 10; pointer-events: none; text-align: center;
+    }
+    #boss-hud .label { font-size: 12px; font-weight: 900; color: #ff4d6d; text-shadow: 0 2px 4px #000; margin-bottom: 3px; }
+    #boss-bar-fill { height: 100%; background: linear-gradient(90deg, #d90429, #ff758f); width: 100%; transition: width 0.1s; }
+    /* Mobile Touch Controls */
+    #touch-controls {
+      position: absolute; inset: 0; pointer-events: none; z-index: 15;
+    }
+    .dpad {
+      position: absolute; bottom: 18px; left: 18px;
+      width: 126px; height: 126px; pointer-events: auto;
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px;
+    }
+    .dpad button {
+      background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.45);
+      border-radius: 10px; color: #fff; font-size: 16px; font-weight: 900;
+      touch-action: none;
+    }
+    .dpad button:active, .dpad button.pressed { background: rgba(255,190,11,0.55); border-color: #ffbe0b; }
+    .actions {
+      position: absolute; bottom: 18px; right: 18px; pointer-events: auto;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .act-btn {
+      width: 60px; height: 60px; border-radius: 50%;
+      border: 2px solid #fff; color: #fff; font-weight: 900; font-size: 11px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45); touch-action: none;
+    }
+    .act-btn:active { transform: scale(0.92); }
+    .btn-punch { background: rgba(230, 57, 70, 0.85); }
+    .btn-kick { background: rgba(58, 134, 255, 0.85); }
+    .btn-jump { background: rgba(56, 176, 0, 0.85); }
+    .btn-sp { background: rgba(131, 56, 236, 0.9); }
+    @media (min-width: 900px) {
+      #touch-controls { opacity: 0.45; }
+    }
+  </style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="avatar"><img id="hud-avatar" src="hero_gully.png" alt="Hero" /></div>
+      <div class="bars">
+        <div class="bar-bg"><div id="hp-fill" class="bar-fill"></div></div>
+        <div class="bar-bg" style="height:9px;"><div id="sp-fill" class="sp-fill"></div></div>
+      </div>
+    </div>
+    <div class="hud-mid">
+      <div id="hud-stage">GULLY STREET</div>
+      <div id="hud-score">SCORE: 0 | WAVE: 1/3</div>
+    </div>
+    <div class="hud-right">
+      <button class="pause-btn" id="btn-pause">II</button>
+    </div>
+  </div>
+
+  <!-- Boss HUD -->
+  <div id="boss-hud" class="hidden">
+    <div class="label">BOSS: DON BHAI</div>
+    <div class="bar-bg"><div id="boss-bar-fill"></div></div>
+  </div>
+
+  <!-- Mobile Controls -->
+  <div id="touch-controls" class="hidden">
+    <div class="dpad">
+      <div></div><button data-dir="up">▲</button><div></div>
+      <button data-dir="left">◀</button><div></div><button data-dir="right">▶</button>
+      <div></div><button data-dir="down">▼</button><div></div>
+    </div>
+    <div class="actions">
+      <button class="act-btn btn-punch" id="t-punch">PUNCH</button>
+      <button class="act-btn btn-kick" id="t-kick">KICK</button>
+      <button class="act-btn btn-jump" id="t-jump">JUMP</button>
+      <button class="act-btn btn-sp" id="t-sp">SUPER</button>
+    </div>
+  </div>
+
+  <!-- Main Menu -->
+  <div id="menu-screen" class="overlay">
+    <img class="logo-img" id="menu-logo" src="logo.png" alt="Desi Street Brawlers" />
+    <div style="font-size:13px;font-weight:800;color:#ffd166;letter-spacing:1px;">SELECT STAGE</div>
+    <div class="stage-grid" id="stage-grid"></div>
+    <button class="btn" id="btn-play">PLAY GAME</button>
+    <div class="ctrl-hint">PC: <b>WASD / Arrows</b> Move • <b>J</b> Punch • <b>K</b> Kick • <b>L</b> Special • <b>Space</b> Jump • <b>P</b> Pause</div>
+  </div>
+
+  <!-- Pause Menu -->
+  <div id="pause-screen" class="overlay hidden">
+    <h1 style="color:#ffbe0b;font-size:34px;margin-bottom:16px;">PAUSED</h1>
+    <button class="btn" id="btn-resume">RESUME</button>
+    <button class="btn btn-sec" id="btn-menu-from-pause">MAIN MENU</button>
+  </div>
+
+  <!-- End Screen -->
+  <div id="end-screen" class="overlay hidden">
+    <h1 id="end-title" style="color:#ffbe0b;font-size:38px;margin-bottom:8px;">YOU WIN!</h1>
+    <p id="end-stats" style="font-size:16px;color:#e0fbfc;margin-bottom:18px;"></p>
+    <button class="btn" id="btn-retry">PLAY AGAIN</button>
+    <button class="btn btn-sec" id="btn-menu-from-end">STAGE SELECT</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // Agar images 'assets/' folder mein hain to yahan 'assets/' likh do
+  const ASSET_PATH = '';
+
+  const STAGES = [
+    { id: 'gully',      name: 'GULLY STREET',    bg: 'bg_gully.png' },
+    { id: 'market',     name: 'MARKET',          bg: 'bg_market.png' },
+    { id: 'college',    name: 'COLLEGE ROAD',    bg: 'bg_college.png' },
+    { id: 'station',    name: 'RAILWAY STATION', bg: 'bg_station.png' },
+    { id: 'industrial', name: 'INDUSTRIAL AREA', bg: 'bg_industrial.png' },
+    { id: 'nightcity',  name: 'NIGHT CITY',      bg: 'bg_nightcity.png' },
+  ];
+
+  const IMAGE_FILES = {
+    logo: 'logo.png',
+    hero: 'hero_gully.png',
+    heroSheet: 'hero_gully_sheet.png',
+    fast: 'enemy_fast.png',
+    gangster: 'enemy_gangster.png',
+    heavy: 'enemy_heavy.png',
+    boss: 'boss_don.png',
+    ...Object.fromEntries(STAGES.map(s => [s.id, s.bg]))
+  };
+
+  const imgs = {};
+  for (const [k, file] of Object.entries(IMAGE_FILES)) {
+    const im = new Image();
+    im.src = ASSET_PATH + file;
+    imgs[k] = im;
+  }
+
+  // Update static UI paths
+  document.getElementById('menu-logo').src = ASSET_PATH + 'logo.png';
+  document.getElementById('hud-avatar').src = ASSET_PATH + 'hero_gully.png';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const GROUND_TOP = 300, GROUND_BOT = 510;
+
+  let selectedStage = STAGES[0];
+  let state = 'menu'; // menu | playing | paused | end
+  let score = 0, combo = 0, comboTimer = 0;
+  let wave = 1, maxWaves = 3, screenShake = 0;
+  let particles = [], popups = [], enemies = [];
+
+  // Build Stage Select UI
+  const stageGrid = document.getElementById('stage-grid');
+  STAGES.forEach((st, idx) => {
+    const card = document.createElement('div');
+    card.className = 'stage-card' + (idx === 0 ? ' active' : '');
+    card.innerHTML = `<img src="${ASSET_PATH + st.bg}" alt="${st.name}"><span>${st.name}</span>`;
+    card.onclick = () => {
+      selectedStage = st;
+      document.querySelectorAll('.stage-card').forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+    };
+    stageGrid.appendChild(card);
+  });
+
+  // Player
+  const player = {
+    x: 180, y: 410, z: 0, vz: 0,
+    w: 72, h: 118, dir: 1,
+    hp: 100, maxHp: 100, sp: 100, maxSp: 100,
+    speed: 260, state: 'idle', timer: 0, hitFlash: 0, invuln: 0
+  };
+
+  // Input
+  const keys = {};
+  const touch = { up: false, down: false, left: false, right: false };
+
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (state === 'playing') {
+      if (k === 'j') doAttack('punch');
+      if (k === 'k') doAttack('kick');
+      if (k === 'l') doAttack('special');
+      if (k === ' ') { e.preventDefault(); doJump(); }
+      if (k === 'p' || k === 'escape') togglePause();
+    } else if (state === 'paused' && (k === 'p' || k === 'escape')) {
+      togglePause();
+    }
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  document.querySelectorAll('.dpad button').forEach(btn => {
+    const d = btn.dataset.dir;
+    const on = e => { e.preventDefault(); touch[d] = true; btn.classList.add('pressed'); };
+    const off = e => { e.preventDefault(); touch[d] = false; btn.classList.remove('pressed'); };
+    btn.addEventListener('touchstart', on); btn.addEventListener('touchend', off);
+    btn.addEventListener('mousedown', on); btn.addEventListener('mouseup', off);
+    btn.addEventListener('mouseleave', off);
+  });
+  const bindBtn = (id, fn) => {
+    const el = document.getElementById(id);
+    const handler = e => { e.preventDefault(); if (state === 'playing') fn(); };
+    el.addEventListener('touchstart', handler);
+    el.addEventListener('mousedown', handler);
+  };
+  bindBtn('t-punch', () => doAttack('punch'));
+  bindBtn('t-kick', () => doAttack('kick'));
+  bindBtn('t-jump', () => doJump());
+  bindBtn('t-sp', () => doAttack('special'));
+
+  // Buttons
+  document.getElementById('btn-play').onclick = startGame;
+  document.getElementById('btn-retry').onclick = startGame;
+  document.getElementById('btn-pause').onclick = togglePause;
+  document.getElementById('btn-resume').onclick = togglePause;
+  document.getElementById('btn-menu-from-pause').onclick = showMenu;
+  document.getElementById('btn-menu-from-end').onclick = showMenu;
+
+  function showMenu() {
+    state = 'menu';
+    document.getElementById('menu-screen').classList.remove('hidden');
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('end-screen').classList.add('hidden');
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('boss-hud').classList.add('hidden');
+    document.getElementById('touch-controls').classList.add('hidden');
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      document.getElementById('pause-screen').classList.remove('hidden');
+    } else if (state === 'paused') {
+      state = 'playing';
+      document.getElementById('pause-screen').classList.add('hidden');
+    }
+  }
+
+  function startGame() {
+    state = 'playing';
+    score = 0; combo = 0; comboTimer = 0; wave = 1;
+    particles = []; popups = []; enemies = [];
+    player.x = 180; player.y = 410; player.z = 0; player.vz = 0;
+    player.hp = player.maxHp; player.sp = player.maxSp;
+    player.state = 'idle'; player.timer = 0; player.hitFlash = 0; player.invuln = 0;
+
+    document.getElementById('menu-screen').classList.add('hidden');
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('end-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('touch-controls').classList.remove('hidden');
+    document.getElementById('hud-stage').textContent = selectedStage.name;
+
+    spawnWave(1);
+    updateHUD();
+  }
+
+  function spawnEnemy(type, xOffset = 0) {
+    const side = Math.random() > 0.35 ? 1 : -1;
+    const x = side === 1 ? W + 60 + xOffset : -60 - xOffset;
+    const y = GROUND_TOP + 30 + Math.random() * (GROUND_BOT - GROUND_TOP - 50);
+    const configs = {
+      fast:     { img: 'fast',     hp: 45,  spd: 145, dmg: 6,  w: 64, h: 112, pts: 120, isBoss: false },
+      gangster: { img: 'gangster', hp: 65,  spd: 115, dmg: 9,  w: 70, h: 118, pts: 180, isBoss: false },
+      heavy:    { img: 'heavy',    hp: 110, spd: 82,  dmg: 14, w: 86, h: 130, pts: 280, isBoss: false },
+      boss:     { img: 'boss',     hp: 260, spd: 96,  dmg: 18, w: 108, h: 148, pts: 1000, isBoss: true },
+    };
+    const c = configs[type];
+    enemies.push({
+      type, x, y, w: c.w, h: c.h, dir: side === 1 ? -1 : 1,
+      hp: c.hp, maxHp: c.hp, spd: c.spd, dmg: c.dmg, pts: c.pts,
+      img: c.img, isBoss: c.isBoss,
+      atkCd: 0.9 + Math.random() * 0.7, hitFlash: 0, state: 'chase'
+    });
+  }
+
+  function spawnWave(w) {
+    if (w === 1) {
+      spawnEnemy('fast', 0);
+      spawnEnemy('fast', 90);
+      spawnEnemy('gangster', 160);
+    } else if (w === 2) {
+      spawnEnemy('gangster', 0);
+      spawnEnemy('gangster', 80);
+      spawnEnemy('heavy', 170);
+      spawnEnemy('fast', 240);
+    } else if (w === 3) {
+      spawnEnemy('boss', 40);
+      spawnEnemy('fast', 150);
+      spawnEnemy('gangster', 210);
+      document.getElementById('boss-hud').classList.remove('hidden');
+    }
+  }
+
+  function doJump() {
+    if (player.z === 0) {
+      player.vz = 520;
+      player.state = 'jump';
+    }
+  }
+
+  function doAttack(type) {
+    if (player.state === 'hurt') return;
+    if (type === 'special') {
+      if (player.sp < 35) return;
+      player.sp -= 35;
+      player.state = 'special';
+      player.timer = 0.42;
+      spawnBurst(player.x + player.dir * 55, player.y - player.h * 0.5, '#00e5ff', 20);
+      hitEnemies(150, 56, 38, true);
+      screenShake = 10;
+    } else if (type === 'punch') {
+      player.state = 'punch';
+      player.timer = 0.22;
+      hitEnemies(95, 36, 18, false);
+    } else if (type === 'kick') {
+      player.state = 'kick';
+      player.timer = 0.28;
+      hitEnemies(110, 40, 26, false);
+    }
+  }
+
+  function hitEnemies(range, zTol, dmg, knockback) {
+    let hitAny = false;
+    enemies.forEach(e => {
+      const dx = (e.x - player.x) * player.dir;
+      const dy = Math.abs(e.y - player.y);
+      if (dx >= -20 && dx <= range && dy <= zTol) {
+        e.hp -= dmg;
+        e.hitFlash = 0.14;
+        e.x += player.dir * (knockback ? 56 : 18);
+        spawnBurst(e.x, e.y - e.h * 0.55, knockback ? '#00f5d4' : '#ffbe0b', knockback ? 14 : 7);
+        popups.push({ x: e.x, y: e.y - e.h, txt: `-${dmg}`, col: '#ffbe0b', life: 0.65 });
+        combo++; comboTimer = 2.0; score += 25 + combo * 5;
+        player.sp = Math.min(player.maxSp, player.sp + 6);
+        hitAny = true;
+      }
+    });
+    if (hitAny) screenShake = Math.max(screenShake, 5);
+    enemies = enemies.filter(e => {
+      if (e.hp <= 0) {
+        score += e.pts;
+        spawnBurst(e.x, e.y - e.h * 0.5, '#ff595e', 18);
+        if (e.isBoss) document.getElementById('boss-hud').classList.add('hidden');
+        return false;
+      }
+      return true;
+    });
+  }
+
+  function spawnBurst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 70 + Math.random() * 210;
+      particles.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        r: 3 + Math.random() * 4, color, life: 0.35 + Math.random() * 0.25
+      });
+    }
+  }
+
+  function updateHUD() {
+    document.getElementById('hp-fill').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
+    document.getElementById('sp-fill').style.width = Math.max(0, (player.sp / player.maxSp) * 100) + '%';
+    document.getElementById('hud-score').textContent = `SCORE: ${score} | WAVE: ${wave}/${maxWaves}`;
+    const boss = enemies.find(e => e.isBoss);
+    if (boss) {
+      document.getElementById('boss-hud').classList.remove('hidden');
+      document.getElementById('boss-bar-fill').style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
+    }
+  }
+
+  function endGame(won) {
+    state = 'end';
+    document.getElementById('touch-controls').classList.add('hidden');
+    document.getElementById('boss-hud').classList.add('hidden');
+    document.getElementById('end-title').textContent = won ? 'YOU WIN!' : 'KNOCKED OUT!';
+    document.getElementById('end-title').style.color = won ? '#ffbe0b' : '#ff4d6d';
+    document.getElementById('end-stats').textContent = `Stage: ${selectedStage.name}  •  Final Score: ${score}`;
+    document.getElementById('end-screen').classList.remove('hidden');
+  }
+
+  function update(dt) {
+    if (state !== 'playing') return;
+
+    // Move
+    let mx = 0, my = 0;
+    if (keys['a'] || keys['arrowleft'] || touch.left) mx -= 1;
+    if (keys['d'] || keys['arrowright'] || touch.right) mx += 1;
+    if (keys['w'] || keys['arrowup'] || touch.up) my -= 1;
+    if (keys['s'] || keys['arrowdown'] || touch.down) my += 1;
+
+    if (mx !== 0) player.dir = mx > 0 ? 1 : -1;
+    if (player.state !== 'hurt') {
+      player.x = Math.max(40, Math.min(W - 40, player.x + mx * player.speed * dt));
+      player.y = Math.max(GROUND_TOP, Math.min(GROUND_BOT, player.y + my * (player.speed * 0.68) * dt));
+    }
+
+    // Jump physics
+    if (player.z > 0 || player.vz > 0) {
+      player.z += player.vz * dt;
+      player.vz -= 1300 * dt;
+      if (player.z <= 0) { player.z = 0; player.vz = 0; if (player.state === 'jump') player.state = 'idle'; }
+    }
+
+    if (player.timer > 0) {
+      player.timer -= dt;
+      if (player.timer <= 0 && player.z === 0) player.state = 'idle';
+    } else if (player.z === 0) {
+      player.state = (mx || my) ? 'walk' : 'idle';
+    }
+    if (player.hitFlash > 0) player.hitFlash -= dt;
+    if (player.invuln > 0) player.invuln -= dt;
+    player.sp = Math.min(player.maxSp, player.sp + 4 * dt);
+
+    if (comboTimer > 0) {
+      comboTimer -= dt;
+      if (comboTimer <= 0) combo = 0;
+    }
+
+    // Enemies AI
+    enemies.forEach(e => {
+      if (e.hitFlash > 0) e.hitFlash -= dt;
+      const dx = player.x - e.x;
+      const dy = player.y - e.y;
+      const dist = Math.hypot(dx, dy);
+      e.dir = dx >= 0 ? 1 : -1;
+
+      if (Math.abs(dx) > 68 || Math.abs(dy) > 22) {
+        e.x += (dx / (dist || 1)) * e.spd * dt;
+        e.y += (dy / (dist || 1)) * (e.spd * 0.65) * dt;
+        e.y = Math.max(GROUND_TOP, Math.min(GROUND_BOT, e.y));
+      } else {
+        e.atkCd -= dt;
+        if (e.atkCd <= 0) {
+          e.atkCd = e.isBoss ? 1.1 : 1.45;
+          if (player.z < 30 && player.invuln <= 0) {
+            player.hp -= e.dmg;
+            player.hitFlash = 0.2;
+            player.invuln = 0.45;
+            player.state = 'hurt'; player.timer = 0.18;
+            screenShake = 6;
+            popups.push({ x: player.x, y: player.y - player.h, txt: `-${e.dmg}`, col: '#ff4d6d', life: 0.6 });
+            if (player.hp <= 0) { endGame(false); return; }
+          }
+        }
+      }
+    });
+
+    // Next wave
+    if (enemies.length === 0) {
+      if (wave < maxWaves) {
+        wave++;
+        popups.push({ x: W / 2, y: 180, txt: `WAVE ${wave}!`, col: '#ffbe0b', life: 1.2, big: true });
+        spawnWave(wave);
+      } else {
+        endGame(true);
+      }
+    }
+
+    // Particles & popups
+    particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0);
+    popups.forEach(p => { p.y -= 42 * dt; p.life -= dt; });
+    popups = popups.filter(p => p.life > 0);
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - 28 * dt);
+
+    updateHUD();
+  }
+
+  function drawChar(im, x, y, z, w, h, dir, hitFlash, label) {
+    // Ground shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, w * 0.42, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(x, y - z);
+    ctx.scale(dir, 1);
+    if (hitFlash > 0) ctx.filter = 'brightness(2.2) saturate(0.2)';
+    if (im && im.complete && im.naturalWidth > 0) {
+      ctx.drawImage(im, -w / 2, -h, w, h);
+    } else {
+      ctx.fillStyle = label === 'hero' ? '#3a86ff' : '#e63946';
+      ctx.fillRect(-w / 2, -h, w, h);
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.save();
+    if (screenShake > 0) {
+      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+
+    // Background
+    const bgImg = imgs[selectedStage.id];
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+      ctx.drawImage(bgImg, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = '#1b1b32';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Depth sort player + enemies by y
+    const entities = [
+      { type: 'player', y: player.y },
+      ...enemies.map(e => ({ type: 'enemy', y: e.y, e }))
+    ].sort((a, b) => a.y - b.y);
+
+    entities.forEach(item => {
+      if (item.type === 'player') {
+        const bounce = player.state === 'walk' ? Math.abs(Math.sin(performance.now() * 0.015)) * 7 : 0;
+        const lunge = (player.state === 'punch' || player.state === 'kick' || player.state === 'special') ? player.dir * 12 : 0;
+        drawChar(imgs.hero, player.x + lunge, player.y, player.z + bounce, player.w, player.h, player.dir, player.hitFlash, 'hero');
+      } else {
+        const e = item.e;
+        drawChar(imgs[e.img], e.x, e.y, 0, e.w, e.h, e.dir, e.hitFlash, 'enemy');
+        if (!e.isBoss) {
+          ctx.fillStyle = 'rgba(0,0,0,0.7)';
+          ctx.fillRect(e.x - 24, e.y - e.h - 12, 48, 6);
+          ctx.fillStyle = '#ff4d6d';
+          ctx.fillRect(e.x - 23, e.y - e.h - 11, 46 * Math.max(0, e.hp / e.maxHp), 4);
+        }
+      }
+    });
+
+    // Particles
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life * 2);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Popups
+    popups.forEach(p => {
+      ctx.font = p.big ? '900 36px sans-serif' : '900 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000'; ctx.fillText(p.txt, p.x + 2, p.y + 2);
+      ctx.fillStyle = p.col; ctx.fillText(p.txt, p.x, p.y);
+    });
+
+    // Combo Badge
+    if (combo >= 2 && state === 'playing') {
+      ctx.font = '900 28px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#000'; ctx.fillText(`${combo}x COMBO!`, W - 22, 92);
+      ctx.fillStyle = '#ffbe0b'; ctx.fillText(`${combo}x COMBO!`, W - 24, 90);
+    }
+
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
