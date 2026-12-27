@@ -283,6 +283,30 @@
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height, GROUND_Y = 472;
 
+  // Simple Web Audio SFX
+  let audioCtx = null;
+  function playSfx(type) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      const t = audioCtx.currentTime;
+      if (type === 'hit') {
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(160, t); osc.frequency.exponentialRampToValueAtTime(45, t + 0.09);
+        gain.gain.setValueAtTime(0.18, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+        osc.start(t); osc.stop(t + 0.1);
+      } else if (type === 'ko') {
+        osc.type = 'square'; osc.frequency.setValueAtTime(220, t); osc.frequency.exponentialRampToValueAtTime(35, t + 0.35);
+        gain.gain.setValueAtTime(0.22, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.36);
+        osc.start(t); osc.stop(t + 0.36);
+      } else if (type === 'fire') {
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(380, t); osc.frequency.exponentialRampToValueAtTime(90, t + 0.18);
+        gain.gain.setValueAtTime(0.16, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.19);
+        osc.start(t); osc.stop(t + 0.19);
+      }
+    } catch (_) {}
+  }
+
   const CHARACTERS = [
     { id: 'hero',     name: 'GULLY HERO',   img: 'hero_gully.png',     price: 0,    hp: 110, atk: 20, spd: 310, sig: 'bat',       sigIcon: 'ability_bat.png',       sigName: 'Bat Smash' },
     { id: 'fast',     name: 'SPEEDY',       img: 'enemy_fast.png',     price: 400,  hp: 115, atk: 23, spd: 365, sig: 'lightning', sigIcon: 'ability_lightning.png', sigName: 'Lightning Dash' },
@@ -325,7 +349,7 @@
   });
 
   let state = 'menu', waveIdx = 0, timer = 60, combo = 0, comboTimer = 0, shake = 0;
-  let enemies = [], particles = [], popups = [], fireballs = [];
+  let enemies = [], deadEnemies = [], particles = [], popups = [], fireballs = [];
 
   const player = {
     x: 190, y: GROUND_Y, z: 0, vz: 0, w: 90, h: 150, dir: 1,
@@ -355,7 +379,7 @@
         <div class="cname">${c.name}</div>
         <div class="cstat">HP:${c.hp} • ATK:${c.atk} • SPD:${c.spd}</div>
         <div class="csig">⚡ ${c.sigName}</div>
-        <button style="background:${active ? '#38b000' : (owned ? '#3a86ff' : '#ffbe0b')};color:${owned ? '#fff' : '#111'};">
+                <button style="background:${active ? '#38b000' : (owned ? '#3a86ff' : '#ffbe0b')};color:${owned ? '#fff' : '#111'};">
           ${active ? 'EQUIPPED' : (owned ? 'SELECT' : `BUY ${c.price} 🪙`)}
         </button>
       `;
@@ -384,7 +408,7 @@
           <div class="m-title">${m.title}</div>
           <div class="m-prog">Progress: ${cur}/${m.target} • Reward: +${m.reward} 🪙</div>
         </div>
-                <button class="btn ${claimed ? 'btn-sec' : (done ? 'btn-green' : '')}" style="padding:6px 10px;font-size:10px;opacity:${done && !claimed ? 1 : 0.6};">
+        <button class="btn ${claimed ? 'btn-sec' : (done ? 'btn-green' : '')}" style="padding:6px 10px;font-size:10px;opacity:${done && !claimed ? 1 : 0.6};">
           ${claimed ? 'CLAIMED' : (done ? 'CLAIM' : 'LOCKED')}
         </button>
       `;
@@ -475,7 +499,7 @@
     const ch = CHARACTERS.find(c => c.id === save.selected) || CHARACTERS[0];
     const w = WAVES[idx];
     timer = w.time; combo = 0; comboTimer = 0;
-    particles = []; popups = []; fireballs = []; enemies = [];
+    particles = []; popups = []; fireballs = []; enemies = []; deadEnemies = [];
 
     player.x = 180; player.z = 0; player.vz = 0;
     player.maxHp = ch.hp; player.hp = ch.hp; player.sp = 100;
@@ -524,13 +548,13 @@
     const ch = CHARACTERS.find(c => c.id === save.selected) || CHARACTERS[0];
     if (ab === 'fire') {
       if (player.sp < 35) return;
-      player.sp -= 35; save.stats.fireUses++; persist();
+      player.sp -= 35; save.stats.fireUses++; persist(); playSfx('fire');
       fireballs.push({ x: player.x + player.dir * 45, y: player.y - 82, dir: player.dir, life: 1.4 });
       popups.push({ x: player.x, y: player.y - 165, txt: 'FIRE!', col: '#ff6b00', life: 0.6 });
       shake = 5;
     } else if (ab === 'sig') {
       if (player.sigCd > 0) return;
-      player.sigCd = 3.5; save.stats.batUses++; persist();
+      player.sigCd = 3.5; save.stats.batUses++; persist(); playSfx('fire');
       if (ch.sig === 'lightning') {
         player.x = Math.max(50, Math.min(W - 50, player.x + player.dir * 200));
         hitEnemies(190, Math.round(player.atk * 1.8), true);
@@ -560,7 +584,7 @@
   }
 
   function damageEnemy(e, dmg, knock, col) {
-    e.hp -= dmg; e.hitFlash = 0.14;
+    e.hp -= dmg; e.hitFlash = 0.14; playSfx('hit');
     e.x = Math.max(50, Math.min(W - 50, e.x + player.dir * (knock ? 78 : 22)));
     burst(e.x, e.y - e.h * 0.55, col || '#ffbe0b', knock ? 14 : 7);
     popups.push({ x: e.x, y: e.y - e.h, txt: `-${dmg}`, col: col || '#ffbe0b', life: 0.6 });
@@ -586,7 +610,17 @@
 
   function cleanupEnemies() {
     enemies = enemies.filter(e => {
-      if (e.hp <= 0) { burst(e.x, e.y - e.h * 0.5, '#ff4d6d', 20); save.stats.totalKOs++; persist(); return false; }
+      if (e.hp <= 0) {
+        playSfx('ko');
+        burst(e.x, e.y - e.h * 0.5, '#ff4d6d', 22);
+        popups.push({ x: e.x, y: e.y - e.h - 20, txt: 'K.O.!', col: '#ffd166', life: 0.9 });
+        deadEnemies.push({
+          type: e.type, x: e.x, y: e.y, w: e.w, h: e.h, dir: e.dir,
+          vx: player.dir * 260, vy: -320, rot: 0, vrot: player.dir * 6, life: 0.9
+        });
+        save.stats.totalKOs++; persist();
+        return false;
+      }
       return true;
     });
   }
@@ -652,26 +686,21 @@
     enemies.forEach(e => {
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.atkAnim > 0) e.atkAnim -= dt;
-
       const dx = player.x - e.x;
       const dist = Math.abs(dx);
       e.dir = dx >= 0 ? 1 : -1;
 
-      if (dist > 105) {
-        e.x += Math.sign(dx) * e.spd * dt;
-      } else {
+      if (dist > 105) e.x += Math.sign(dx) * e.spd * dt;
+      else {
         e.atkCd -= dt;
         if (e.atkCd <= 0) {
           e.atkCd = 0.85 + Math.random() * 0.6;
           e.atkAnim = 0.22;
           e.x += e.dir * 24;
-
           if (player.z < 38 && player.invuln <= 0 && player.shieldTime <= 0) {
-            player.hp -= e.dmg;
-            player.hitFlash = 0.22;
-            player.invuln = 0.35;
+            player.hp -= e.dmg; player.hitFlash = 0.22; player.invuln = 0.35;
             player.x = Math.max(50, Math.min(W - 50, player.x + e.dir * 32));
-            shake = 7;
+            shake = 7; playSfx('hit');
             burst(player.x, player.y - 80, '#ff4d6d', 12);
             popups.push({ x: player.x, y: player.y - 155, txt: `-${e.dmg}`, col: '#ff4d6d', life: 0.6 });
             if (player.hp <= 0) { endGame(false, 'KNOCKED OUT!'); return; }
@@ -685,7 +714,25 @@
       }
     });
 
-    if (enemies.length === 0) {
+    // Anti-stacking so enemies spread out naturally
+    for (let i = 0; i < enemies.length; i++) {
+      for (let j = i + 1; j < enemies.length; j++) {
+        const diff = enemies[j].x - enemies[i].x;
+        if (Math.abs(diff) < 72) {
+          const push = (diff >= 0 ? 1 : -1) * 95 * dt;
+          enemies[i].x = Math.max(50, Math.min(W - 50, enemies[i].x - push));
+          enemies[j].x = Math.max(50, Math.min(W - 50, enemies[j].x + push));
+        }
+      }
+    }
+
+    // KO flying/fall update
+    deadEnemies.forEach(d => {
+      d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 1100 * dt; d.rot += d.vrot * dt; d.life -= dt;
+    });
+    deadEnemies = deadEnemies.filter(d => d.life > 0);
+
+    if (enemies.length === 0 && deadEnemies.length === 0) {
       const rw = WAVES[waveIdx].reward;
       save.coins += rw;
       if (waveIdx === 0) save.stats.wave1Wins++;
@@ -714,16 +761,42 @@
     document.getElementById('end-screen').classList.remove('hidden');
   }
 
-  function drawChar(im, x, y, z, w, h, dir, hitFlash, shield) {
+  function drawChar(im, x, y, z, w, h, dir, hitFlash, shield, opts = {}) {
+    const t = performance.now() / 1000;
+    const bounce = opts.moving ? Math.abs(Math.sin(t * 14)) * 7 : Math.sin(t * 4) * 2.5;
+    const tilt = opts.atk ? dir * 0.22 : (hitFlash > 0 ? -dir * 0.16 : 0);
+
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.beginPath(); ctx.ellipse(x, y, w * 0.42, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y, w * 0.44, 10, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+
     ctx.save();
-    ctx.translate(x, y - z); ctx.scale(dir, 1);
-    if (hitFlash > 0) ctx.filter = 'brightness(2.2) saturate(0.2)';
+    ctx.translate(x, y - z - bounce);
+    ctx.rotate(tilt);
+    ctx.scale(dir, 1);
+    if (hitFlash > 0) ctx.filter = 'brightness(2.5) contrast(1.4)';
     if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -w / 2, -h, w, h);
     ctx.restore();
+
+    if (opts.atk) {
+      ctx.save();
+      ctx.strokeStyle = opts.atkColor || '#ffd166';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(x + dir * 28, y - z - h * 0.52, 46, -0.9, 0.9, dir < 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (typeof opts.hp === 'number' && typeof opts.maxHp === 'number') {
+      const bw = 64, bh = 7, bx = x - bw / 2, by = y - z - h - 18;
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = '#ff4d6d';
+      ctx.fillRect(bx, by, bw * Math.max(0, opts.hp / opts.maxHp), bh);
+    }
+
     if (shield > 0) {
       ctx.save();
       ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 4;
@@ -739,11 +812,31 @@
     if (bg && bg.complete && bg.naturalWidth > 0) ctx.drawImage(bg, 0, 0, W, H);
     else { ctx.fillStyle = '#151526'; ctx.fillRect(0, 0, W, H); }
 
-    const lunge = (player.state === 'punch' || player.state === 'kick' || player.state === 'bat') ? player.dir * 18 : 0;
-    drawChar(imgs[save.selected], player.x + lunge, player.y, player.z, player.w, player.h, player.dir, player.hitFlash, player.shieldTime);
+    const isMoving = !!(keys['a'] || keys['d'] || keys['arrowleft'] || keys['arrowright'] || move.left || move.right);
+    const pAtk = (player.state === 'punch' || player.state === 'kick' || player.state === 'bat');
+    const lunge = pAtk ? player.dir * 22 : 0;
+        drawChar(imgs[save.selected], player.x + lunge, player.y, player.z, player.w, player.h, player.dir, player.hitFlash, player.shieldTime, {
+      moving: isMoving, atk: pAtk, atkColor: player.state === 'bat' ? '#ffd166' : '#00f5d4'
+    });
+
     enemies.forEach(e => {
-      const eLunge = (e.atkAnim && e.atkAnim > 0) ? e.dir * 22 : 0;
-      drawChar(imgs[e.type], e.x + eLunge, e.y, 0, e.w, e.h, e.dir, e.hitFlash, 0);
+      const eAtk = e.atkAnim && e.atkAnim > 0;
+      const eLunge = eAtk ? e.dir * 24 : 0;
+      drawChar(imgs[e.type], e.x + eLunge, e.y, 0, e.w, e.h, e.dir, e.hitFlash, 0, {
+        moving: Math.abs(player.x - e.x) > 105, atk: eAtk, atkColor: '#ff4d6d', hp: e.hp, maxHp: e.maxHp
+      });
+    });
+
+    // Draw flying KO enemies
+    deadEnemies.forEach(d => {
+      const im = imgs[d.type];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, d.life);
+      ctx.translate(d.x, d.y - d.h * 0.5);
+      ctx.rotate(d.rot);
+      ctx.scale(d.dir, 1);
+      if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, -d.w / 2, -d.h / 2, d.w, d.h);
+      ctx.restore();
     });
 
     fireballs.forEach(f => {
