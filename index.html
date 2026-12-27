@@ -283,7 +283,7 @@
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height, GROUND_Y = 472;
 
-  // Simple Web Audio SFX
+  // Web Audio SFX
   let audioCtx = null;
   function playSfx(type) {
     try {
@@ -435,7 +435,7 @@
   // Input
   const keys = {};
   const move = { left: false, right: false };
-  window.addEventListener('keydown', e => {
+    window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     keys[k] = true;
     if (state === 'playing') {
@@ -510,17 +510,17 @@
 
     w.enemies.forEach((type, i) => {
       const base = {
-        fast:     { hp: 45,  spd: 120, dmg: 5,  w: 84,  h: 142, name: 'FAST FIGHTER' },
-        gangster: { hp: 65,  spd: 105, dmg: 7,  w: 92,  h: 150, name: 'GANGSTER' },
-        heavy:    { hp: 95,  spd: 82,  dmg: 10, w: 108, h: 162, name: 'HEAVY TANK' },
-        boss:     { hp: 170, spd: 95,  dmg: 13, w: 132, h: 184, name: 'BOSS: DON BHAI' },
+        fast:     { hp: 100, spd: 165, dmg: 10, w: 84,  h: 142, name: 'FAST FIGHTER' },
+        gangster: { hp: 135, spd: 140, dmg: 13, w: 92,  h: 150, name: 'GANGSTER' },
+        heavy:    { hp: 185, spd: 112, dmg: 16, w: 108, h: 162, name: 'HEAVY TANK' },
+        boss:     { hp: 280, spd: 132, dmg: 20, w: 132, h: 184, name: 'BOSS: DON BHAI' },
       }[type];
       const maxHp = Math.round(base.hp * w.hpMul);
       enemies.push({
         type, name: base.name, x: W - 170 + i * 160, y: GROUND_Y,
         w: base.w, h: base.h, dir: -1,
         hp: maxHp, maxHp, spd: base.spd * w.spdMul, dmg: Math.round(base.dmg * w.dmgMul),
-        atkCd: 1.0 + i * 0.35, atkAnim: 0, hitFlash: 0
+        atkCd: 0.7 + i * 0.35, atkAnim: 0, hitFlash: 0
       });
     });
 
@@ -537,10 +537,10 @@
     if (player.state === 'hurt') return;
     if (type === 'punch') {
       player.state = 'punch'; player.timer = 0.22;
-      hitEnemies(175, Math.round(player.atk * 1.4), true);
+      hitEnemies(125, Math.round(player.atk * 0.75), false); // Normal punch (~15 dmg)
     } else {
       player.state = 'kick'; player.timer = 0.28;
-      hitEnemies(195, Math.round(player.atk * 1.7), true);
+      hitEnemies(145, Math.round(player.atk * 1.15), true);  // Heavy kick (~23 dmg + knockback)
     }
   }
 
@@ -554,38 +554,38 @@
       shake = 5;
     } else if (ab === 'sig') {
       if (player.sigCd > 0) return;
-      player.sigCd = 3.5; save.stats.batUses++; persist(); playSfx('fire');
+      player.sigCd = 5.5; save.stats.batUses++; persist(); playSfx('fire');
       if (ch.sig === 'lightning') {
         player.x = Math.max(50, Math.min(W - 50, player.x + player.dir * 200));
-        hitEnemies(190, Math.round(player.atk * 1.8), true);
+        hitEnemies(185, Math.round(player.atk * 1.6), true);
         burst(player.x, player.y - 75, '#00f5d4', 18);
       } else if (ch.sig === 'doublefire') {
         fireballs.push({ x: player.x + player.dir * 45, y: player.y - 95, dir: player.dir, life: 1.4 });
         fireballs.push({ x: player.x + player.dir * 10, y: player.y - 62, dir: player.dir, life: 1.4 });
       } else if (ch.sig === 'smash') {
-        hitEnemies(260, Math.round(player.atk * 2.1), true);
+        hitEnemies(220, Math.round(player.atk * 1.8), true);
         burst(player.x, player.y - 30, '#ffbe0b', 24);
       } else if (ch.sig === 'mega') {
         fireballs.push({ x: player.x + player.dir * 45, y: player.y - 85, dir: player.dir, life: 1.6 });
         player.shieldTime = 2.0;
-        hitEnemies(220, Math.round(player.atk * 2.2), true);
+        hitEnemies(200, Math.round(player.atk * 1.9), true);
       } else {
         player.state = 'bat'; player.timer = 0.32;
-        hitEnemies(195, Math.round(player.atk * 1.9), true);
+        hitEnemies(170, Math.round(player.atk * 1.7), true);
         burst(player.x + player.dir * 90, player.y - 80, '#ffd166', 18);
       }
       popups.push({ x: player.x, y: player.y - 165, txt: ch.sigName.toUpperCase() + '!', col: '#ffd166', life: 0.65 });
       shake = 9;
     } else if (ab === 'shield') {
       if (player.shieldCd > 0) return;
-      player.shieldCd = 7.0; player.shieldTime = 3.2;
+      player.shieldCd = 9.0; player.shieldTime = 3.0;
       popups.push({ x: player.x, y: player.y - 165, txt: 'SHIELD!', col: '#48cae4', life: 0.65 });
     }
   }
 
   function damageEnemy(e, dmg, knock, col) {
     e.hp -= dmg; e.hitFlash = 0.14; playSfx('hit');
-    e.x = Math.max(50, Math.min(W - 50, e.x + player.dir * (knock ? 78 : 22)));
+    e.x = Math.max(50, Math.min(W - 50, e.x + player.dir * (knock ? 72 : 16)));
     burst(e.x, e.y - e.h * 0.55, col || '#ffbe0b', knock ? 14 : 7);
     popups.push({ x: e.x, y: e.y - e.h, txt: `-${dmg}`, col: col || '#ffbe0b', life: 0.6 });
     combo++; comboTimer = 2.3;
@@ -675,7 +675,7 @@
       f.x += f.dir * 520 * dt; f.life -= dt;
       enemies.forEach(e => {
         if (Math.abs(f.x - e.x) < 50 && f.life > 0) {
-          damageEnemy(e, Math.round(player.atk * 2.1), true, '#ff4d00');
+          damageEnemy(e, Math.round(player.atk * 1.65), true, '#ff4d00');
           burst(e.x, e.y - 80, '#ff6b00', 18); f.life = 0;
         }
       });
@@ -694,7 +694,7 @@
       else {
         e.atkCd -= dt;
         if (e.atkCd <= 0) {
-          e.atkCd = 0.85 + Math.random() * 0.6;
+          e.atkCd = 0.7 + Math.random() * 0.45;
           e.atkAnim = 0.22;
           e.x += e.dir * 24;
           if (player.z < 38 && player.invuln <= 0 && player.shieldTime <= 0) {
@@ -815,7 +815,7 @@
     const isMoving = !!(keys['a'] || keys['d'] || keys['arrowleft'] || keys['arrowright'] || move.left || move.right);
     const pAtk = (player.state === 'punch' || player.state === 'kick' || player.state === 'bat');
     const lunge = pAtk ? player.dir * 22 : 0;
-        drawChar(imgs[save.selected], player.x + lunge, player.y, player.z, player.w, player.h, player.dir, player.hitFlash, player.shieldTime, {
+    drawChar(imgs[save.selected], player.x + lunge, player.y, player.z, player.w, player.h, player.dir, player.hitFlash, player.shieldTime, {
       moving: isMoving, atk: pAtk, atkColor: player.state === 'bat' ? '#ffd166' : '#00f5d4'
     });
 
@@ -874,8 +874,10 @@
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     update(dt); render(); requestAnimationFrame(loop);
   }
-  requestAnimationFrame(loop);
+   requestAnimationFrame(loop);
 })();
 </script>
 </body>
 </html>
+
+                          
